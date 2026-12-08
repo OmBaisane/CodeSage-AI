@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,11 +17,22 @@ import type {
 } from './auth.schemas.js';
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
+  private dummyPasswordHash = '';
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    this.dummyPasswordHash = await argon2.hash(
+      randomBytes(32).toString('hex'),
+      {
+        type: argon2.argon2id,
+      },
+    );
+  }
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
@@ -89,11 +101,11 @@ export class AuthService {
       where: { email: input.email },
     });
 
-    if (
-      !user ||
-      user.status !== 'ACTIVE' ||
-      !(await argon2.verify(user.passwordHash, input.password))
-    ) {
+    const passwordHash = user?.passwordHash ?? this.dummyPasswordHash;
+
+    const passwordValid = await argon2.verify(passwordHash, input.password);
+
+    if (!user || user.status !== 'ACTIVE' || !passwordValid) {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
