@@ -1,0 +1,140 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { Public } from './public.decorator.js';
+import { AuthService } from './auth.service.js';
+import {
+  changePasswordSchema,
+  deleteAccountSchema,
+  loginSchema,
+  registerSchema,
+  type ChangePasswordInput,
+  type DeleteAccountInput,
+  type LoginInput,
+  type RegisterInput,
+} from './auth.schemas.js';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
+import type { AuthenticatedRequest } from './auth.guard.js';
+
+const SESSION_COOKIE = 'codesage_session';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  private setSessionCookie(
+    response: Response,
+    token: string,
+    expiresAt: Date,
+  ): void {
+    response.cookie(SESSION_COOKIE, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      expires: expiresAt,
+      path: '/',
+    });
+  }
+
+  @Public()
+  @Post('register')
+  async register(
+    @Body(new ZodValidationPipe(registerSchema)) input: RegisterInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.register(input);
+
+    this.setSessionCookie(response, result.token, result.expiresAt);
+
+    return { user: result.user };
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(
+    @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.login(input);
+
+    this.setSessionCookie(response, result.token, result.expiresAt);
+
+    return { user: result.user };
+  }
+
+  @Get('me')
+  getCurrentUser(@Req() request: AuthenticatedRequest) {
+    return { user: request.user };
+  }
+
+  @Patch('password')
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(changePasswordSchema))
+    input: ChangePasswordInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.changePassword(
+      request.user.id,
+      input,
+    );
+
+    this.setSessionCookie(response, result.token, result.expiresAt);
+
+    return { message: 'Password changed successfully.' };
+  }
+
+  @Delete('account')
+  @HttpCode(HttpStatus.OK)
+  async deleteAccount(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(deleteAccountSchema))
+    input: DeleteAccountInput,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.deleteAccount(request.user.id, input);
+
+    response.clearCookie(SESSION_COOKIE, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    return { message: 'Account deleted successfully.' };
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const token = request.cookies?.[SESSION_COOKIE];
+
+    if (typeof token === 'string') {
+      await this.authService.logout(token);
+    }
+
+    response.clearCookie(SESSION_COOKIE, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    return { message: 'Logged out successfully.' };
+  }
+}
