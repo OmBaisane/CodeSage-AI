@@ -1,6 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LoginInput } from './auth.schemas.js';
@@ -15,13 +16,29 @@ vi.mock('argon2', () => ({
 describe('AuthService', () => {
   let authService: AuthService;
 
-  const prisma = {
+  const transaction = {
     user: {
-      findUnique: vi.fn(),
+      update: vi.fn(),
     },
     session: {
       create: vi.fn(),
+      updateMany: vi.fn(),
     },
+  };
+
+  const prisma = {
+    user: {
+      findUnique: vi.fn(),
+      delete: vi.fn(),
+    },
+    session: {
+      create: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    $transaction: vi.fn(
+      async (callback: (tx: typeof transaction) => Promise<unknown>) =>
+        callback(transaction),
+    ),
   };
 
   const config = {
@@ -37,7 +54,14 @@ describe('AuthService', () => {
     vi.clearAllMocks();
 
     prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.delete.mockResolvedValue({});
     prisma.session.create.mockResolvedValue({});
+    prisma.session.updateMany.mockResolvedValue({ count: 1 });
+
+    transaction.user.update.mockResolvedValue({});
+    transaction.session.create.mockResolvedValue({});
+    transaction.session.updateMany.mockResolvedValue({ count: 1 });
+
     vi.mocked(argon2.verify).mockResolvedValue(false);
 
     authService = new AuthService(
@@ -102,5 +126,125 @@ describe('AuthService', () => {
     expect(result.token).toHaveLength(43);
 
     expect(prisma.session.create).toHaveBeenCalledOnce();
+  });
+
+  it('revokes existing sessions and creates a new session when password changes', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      passwordHash: 'stored-password-hash',
+      status: 'ACTIVE',
+    });
+
+    vi.mocked(argon2.verify).mockResolvedValue(true);
+
+    const result = await authService.changePassword('user-1', {
+      currentPassword: 'old-password',
+      newPassword: 'new-password',
+    });
+
+    expect(argon2.verify).toHaveBeenCalledWith(
+      'stored-password-hash',
+      'old-password',
+    );
+
+    expect(transaction.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { passwordHash: 'dummy-password-hash' },
+    });
+
+    expect(transaction.session.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: expect.any(Date),
+      },
+    });
+
+    expect(transaction.session.create).toHaveBeenCalledWith({
+      data: {
+        tokenHash: expect.any(String),
+        userId: 'user-1',
+        expiresAt: expect.any(Date),
+      },
+    });
+
+    expect(result.token).toHaveLength(43);
+    expect(result.expiresAt).toBeInstanceOf(Date);
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it('rejects password changes when the current password is incorrect', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      passwordHash: 'stored-password-hash',
+      status: 'ACTIVE',
+    });
+
+    vi.mocked(argon2.verify).mockResolvedValue(false);
+
+    await expect(
+      authService.changePassword('user-1', {
+        currentPassword: 'wrong-password',
+        newPassword: 'new-password',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('revokes the session associated with the logout token hash', async () => {
+    const token = 'a'.repeat(43);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    await authService.logout(token);
+
+    expect(prisma.session.updateMany).toHaveBeenCalledWith({
+      where: {
+        tokenHash,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: expect.any(Date),
+      },
+    });
+  });
+
+  it('deletes an account when the password is correct', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      passwordHash: 'stored-password-hash',
+      status: 'ACTIVE',
+    });
+
+    vi.mocked(argon2.verify).mockResolvedValue(true);
+
+    await authService.deleteAccount('user-1', {
+      password: 'correct-password',
+    });
+
+    expect(argon2.verify).toHaveBeenCalledWith(
+      'stored-password-hash',
+      'correct-password',
+    );
+
+    expect(prisma.user.delete).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+    });
+  });
+
+  it('rejects account deletion when the password is incorrect', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      passwordHash: 'stored-password-hash',
+      status: 'ACTIVE',
+    });
+
+    vi.mocked(argon2.verify).mockResolvedValue(false);
+
+    await expect(
+      authService.deleteAccount('user-1', {
+        password: 'wrong-password',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(prisma.user.delete).not.toHaveBeenCalled();
   });
 });
