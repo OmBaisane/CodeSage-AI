@@ -10,8 +10,9 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { Public } from './public.decorator.js';
 import { AuthService } from './auth.service.js';
 import {
@@ -31,7 +32,19 @@ const SESSION_COOKIE = 'codesage_session';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private getSessionCookieOptions(): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: this.config.getOrThrow<string>('NODE_ENV') === 'production',
+      sameSite: 'lax',
+      path: '/',
+    };
+  }
 
   private setSessionCookie(
     response: Response,
@@ -39,12 +52,13 @@ export class AuthController {
     expiresAt: Date,
   ): void {
     response.cookie(SESSION_COOKIE, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      ...this.getSessionCookieOptions(),
       expires: expiresAt,
-      path: '/',
     });
+  }
+
+  private clearSessionCookie(response: Response): void {
+    response.clearCookie(SESSION_COOKIE, this.getSessionCookieOptions());
   }
 
   @Public()
@@ -109,12 +123,7 @@ export class AuthController {
   ) {
     await this.authService.deleteAccount(request.user.id, input);
 
-    response.clearCookie(SESSION_COOKIE, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    this.clearSessionCookie(response);
 
     return { message: 'Account deleted successfully.' };
   }
@@ -131,12 +140,7 @@ export class AuthController {
       await this.authService.logout(token);
     }
 
-    response.clearCookie(SESSION_COOKIE, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    this.clearSessionCookie(response);
 
     return { message: 'Logged out successfully.' };
   }

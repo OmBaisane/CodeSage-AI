@@ -11,10 +11,6 @@ export const envSchema = z.object({
 
   DATABASE_URL: z.string().url(),
 
-  SESSION_SECRET: z.string().regex(/^[a-f0-9]{128}$/i, {
-    message: 'SESSION_SECRET must be a 64-byte hexadecimal secret.',
-  }),
-
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
 });
 
