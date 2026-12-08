@@ -1,7 +1,177 @@
+import Link from "next/link";
+
+const reviewCategories = [
+  {
+    number: "01",
+    title: "Correctness",
+    description: "Identify logic errors, edge cases and potential bugs.",
+  },
+  {
+    number: "02",
+    title: "Security",
+    description: "Spot vulnerable patterns and security weaknesses.",
+  },
+  {
+    number: "03",
+    title: "Reliability",
+    description: "Discover failure points and unexpected behavior.",
+  },
+  {
+    number: "04",
+    title: "Maintainability",
+    description: "Improve readability, structure and code quality.",
+  },
+  {
+    number: "05",
+    title: "Performance",
+    description: "Find inefficient operations and optimization opportunities.",
+  },
+];
+
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start"></main>
-    </div>
+    <main className="min-h-screen overflow-hidden">
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-6 lg:px-10">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white shadow-sm">
+            C
+          </span>
+          <span className="font-heading text-xl font-bold tracking-tight">
+            CodeSage <span className="text-primary">AI</span>
+          </span>
+        </Link>
+
+        <nav className="flex items-center gap-5">
+          <Link
+            href="/login"
+            className="hidden text-sm font-medium text-muted transition-colors hover:text-foreground sm:inline"
+          >
+            Log in
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
+          >
+            Get started
+          </Link>
+        </nav>
+      </header>
+
+      <section className="relative mx-auto flex w-full max-w-7xl flex-col items-center px-6 pb-24 pt-20 text-center lg:px-10 lg:pt-28">
+        <div className="pointer-events-none absolute left-1/2 top-12 -z-10 size-[420px] -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
+
+        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-4 py-2 text-xs font-semibold tracking-wide text-primary">
+          <span className="size-2 rounded-full bg-accent" />
+          INTELLIGENT CODE REVIEW
+        </div>
+
+        <h1 className="max-w-4xl font-heading text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+          Understand.
+          <br />
+          Review.
+          <span className="text-primary"> Improve.</span>
+        </h1>
+
+        <p className="mt-8 max-w-2xl text-base leading-8 text-muted sm:text-lg">
+          Go beyond surface-level feedback. CodeSage AI analyzes your code,
+          uncovers potential issues and delivers actionable insights to help you
+          write better software.
+        </p>
+
+        <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row">
+          <Link
+            href="/register"
+            className="rounded-xl bg-primary px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary-hover"
+          >
+            Start reviewing your code
+            <span aria-hidden="true" className="ml-2">
+              →
+            </span>
+          </Link>
+          <Link
+            href="#features"
+            className="rounded-xl border border-border bg-surface-elevated px-7 py-3.5 text-sm font-semibold transition-colors hover:bg-surface-muted"
+          >
+            Explore features
+          </Link>
+        </div>
+
+        <div className="mt-16 flex flex-wrap justify-center gap-x-8 gap-y-3 text-xs font-medium text-muted">
+          <span>Multi-file analysis</span>
+          <span>·</span>
+          <span>Actionable findings</span>
+          <span>·</span>
+          <span>Independent validation</span>
+        </div>
+      </section>
+
+      <section
+        id="features"
+        className="border-y border-border bg-surface/70 px-6 py-20 lg:px-10"
+      >
+        <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+              What we analyze
+            </p>
+            <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+              More than just finding bugs.
+            </h2>
+            <p className="mt-5 leading-7 text-muted">
+              Get a structured understanding of your code across the areas that
+              matter for building reliable software.
+            </p>
+          </div>
+
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {reviewCategories.map((category) => (
+              <article
+                key={category.number}
+                className="rounded-2xl border border-border bg-surface-elevated p-6 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-md"
+              >
+                <span className="font-mono text-xs font-semibold text-primary">
+                  {category.number}
+                </span>
+                <h3 className="mt-7 font-heading text-lg font-bold">
+                  {category.title}
+                </h3>
+                <p className="mt-3 text-sm leading-6 text-muted">
+                  {category.description}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 py-20 text-center lg:px-10">
+        <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+          Better code starts with better insights.
+        </h2>
+        <p className="mx-auto mt-5 max-w-xl leading-7 text-muted">
+          Make every review an opportunity to understand your code and improve
+          the way you build software.
+        </p>
+        <Link
+          href="/register"
+          className="mt-8 inline-flex rounded-xl bg-primary px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+        >
+          Get started with CodeSage AI
+          <span aria-hidden="true" className="ml-2">
+            →
+          </span>
+        </Link>
+      </section>
+
+      <footer className="border-t border-border px-6 py-8 lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-sm text-muted sm:flex-row">
+          <span className="font-heading font-semibold text-foreground">
+            CodeSage AI
+          </span>
+          <span>Understand. Review. Improve.</span>
+          <span>© {new Date().getFullYear()} CodeSage AI</span>
+        </div>
+      </footer>
+    </main>
   );
 }
