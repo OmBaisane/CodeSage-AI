@@ -1,0 +1,63 @@
+import { apiRequest } from "./api";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: "USER" | "ADMIN";
+}
+
+interface AuthResponse {
+  user: AuthUser;
+}
+
+interface AuthMutationResponse {
+  user: {
+    id: string;
+    email: string;
+    createdAt: string;
+  };
+}
+
+interface MessageResponse {
+  message: string;
+}
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export async function register(input: RegisterInput): Promise<AuthUser> {
+  await apiRequest<AuthMutationResponse>("/auth/register", {
+    method: "POST",
+    body: input,
+  });
+
+  return getCurrentUser();
+}
+
+export async function login(input: LoginInput): Promise<AuthUser> {
+  await apiRequest<AuthMutationResponse>("/auth/login", {
+    method: "POST",
+    body: input,
+  });
+
+  return getCurrentUser();
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  const response = await apiRequest<AuthResponse>("/auth/me");
+
+  return response.user;
+}
+
+export async function logout(): Promise<void> {
+  await apiRequest<MessageResponse>("/auth/logout", {
+    method: "POST",
+  });
+}
