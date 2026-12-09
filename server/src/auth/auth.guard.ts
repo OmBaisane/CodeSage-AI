@@ -14,6 +14,7 @@ export interface AuthenticatedRequest extends Request {
   user: {
     id: string;
     email: string;
+    role: 'USER' | 'ADMIN';
   };
 }
 
@@ -55,6 +56,7 @@ export class AuthGuard implements CanActivate {
           select: {
             id: true,
             email: true,
+            role: true,
           },
         },
       },

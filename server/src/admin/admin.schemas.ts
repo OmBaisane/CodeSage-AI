@@ -1,0 +1,23 @@
+import { z } from 'zod';
+
+export const adminUsersQuerySchema = z.object({
+  search: z.string().trim().max(254).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const updateUserStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+});
+
+export const adminAuditLogsQuerySchema = z.object({
+  action: z.string().trim().min(1).max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+
+export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
+
+export type AdminAuditLogsQuery = z.infer<typeof adminAuditLogsQuerySchema>;

@@ -58,7 +58,7 @@ export default function Home() {
       </header>
 
       <section className="relative mx-auto flex w-full max-w-7xl flex-col items-center px-6 pb-24 pt-20 text-center lg:px-10 lg:pt-28">
-        <div className="pointer-events-none absolute left-1/2 top-12 -z-10 size-[420px] -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
+        <div className="pointer-events-none absolute left-1/2 top-12 -z-10 size-105 -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
 
         <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-4 py-2 text-xs font-semibold tracking-wide text-primary">
           <span className="size-2 rounded-full bg-accent" />
