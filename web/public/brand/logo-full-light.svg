@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96" fill="none">
+  <g transform="translate(8, 8) scale(0.6667)">
+  <path d="M46 24L20 60L46 96H57L32 60L57 24H46Z" fill="#4F46E5"/>
+  <path d="M46 24L32 60H20L46 24Z" fill="#6366F1" opacity="0.45"/>
+  <path d="M74 24L100 60L74 96H63L88 60L63 24H74Z" fill="#4F46E5"/>
+  <path d="M74 96L88 60H100L74 96Z" fill="#6366F1" opacity="0.45"/>
+  <path d="M60 41L75 60L60 79L45 60L60 41ZM60 51.5L53 60L60 68.5L67 60L60 51.5Z" fill="#059669" fill-rule="evenodd"/>
+  <path d="M60 41L75 60H67L60 51.5V41Z" fill="#10B981"/>
+  </g>
+  <text x="104" y="54" font-family="'Space Grotesk', 'Google Sans', 'Liberation Sans', 'DejaVu Sans', sans-serif" font-weight="700" font-size="34" letter-spacing="-0.8" fill="#09090B">Code<tspan fill="#4F46E5">Sage</tspan></text>
+  <rect x="278" y="30" width="38" height="24" rx="6" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.25"/>
+  <text x="297" y="46.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-weight="700" font-size="12" letter-spacing="0.8" text-anchor="middle" fill="#059669">AI</text>
+  <text x="105" y="76" font-family="'Inter', 'Google Sans', 'Liberation Sans', 'DejaVu Sans', sans-serif" font-weight="500" font-size="12.5" letter-spacing="0.35" fill="#52525B">Understand. Review. Improve.</text>
+</svg>

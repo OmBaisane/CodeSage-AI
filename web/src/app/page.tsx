@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const reviewCategories = [
   {
@@ -31,17 +33,40 @@ const reviewCategories = [
 export default function Home() {
   return (
     <main className="min-h-screen overflow-hidden">
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-6 lg:px-10">
-        <Link href="/" className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white shadow-sm">
-            C
-          </span>
-          <span className="font-heading text-xl font-bold tracking-tight">
-            CodeSage <span className="text-primary">AI</span>
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
+        <Link
+          href="/"
+          aria-label="CodeSage AI home"
+          className="flex shrink-0 items-center gap-2.5"
+        >
+          <Image
+            src="/brand/logo-mark-light.svg"
+            alt=""
+            width={120}
+            height={120}
+            priority
+            className="h-10 w-10 dark:hidden"
+          />
+          <Image
+            src="/brand/logo-mark-dark.svg"
+            alt=""
+            width={120}
+            height={120}
+            priority
+            className="hidden h-10 w-10 dark:block"
+          />
+          <span className="flex flex-col">
+            <span className="font-heading text-xl font-bold leading-tight tracking-tight">
+              CodeSage <span className="text-primary">AI</span>
+            </span>
+            <span className="mt-1 text-xs font-medium tracking-wide text-muted">
+              Understand. Review. Improve.
+            </span>
           </span>
         </Link>
 
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-3 sm:gap-5">
+          <ThemeToggle />
           <Link
             href="/login"
             className="hidden text-sm font-medium text-muted transition-colors hover:text-foreground sm:inline"

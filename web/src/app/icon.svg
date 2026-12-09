@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <style>
+    .bg { fill: #FFFFFF; stroke: #E4E4E7; }
+    .bracket { fill: #4F46E5; }
+    .prism { fill: #059669; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #09090B; stroke: #27272A; }
+      .bracket { fill: #6366F1; }
+      .prism { fill: #10B981; }
+    }
+  </style>
+  <rect class="bg" x="4" y="4" width="112" height="112" rx="26" stroke-width="4"/>
+  <path class="bracket" d="M47 26L23 60L47 94H59L36 60L59 26H47Z"/>
+  <path class="bracket" d="M73 26L97 60L73 94H61L84 60L61 26H73Z"/>
+  <path class="prism" d="M60 42L75 60L60 78L45 60L60 42Z"/>
+</svg>
