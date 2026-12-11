@@ -157,6 +157,10 @@ select {
   -webkit-tap-highlight-color: transparent;
 }
 
+textarea {
+  resize: none !important;
+}
+
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;

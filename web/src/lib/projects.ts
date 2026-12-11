@@ -48,6 +48,84 @@ export interface UploadZipResponse {
   files: ProjectFile[];
 }
 
+export type ReviewJobStatus =
+  | "QUEUED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type ReviewStatus = "COMPLETED" | "PARTIAL";
+
+export type FindingSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
+
+export type FindingCategory =
+  | "CORRECTNESS"
+  | "SECURITY"
+  | "RELIABILITY"
+  | "MAINTAINABILITY"
+  | "PERFORMANCE";
+
+export interface ReviewFinding {
+  id: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  title: string;
+  description: string;
+  filePath: string;
+  startLine: number | null;
+  endLine: number | null;
+  evidence: string | null;
+  suggestion: string | null;
+  createdAt?: string;
+}
+
+export interface ReviewValidationResult {
+  id?: string;
+  checkName: string;
+  status: "PASSED" | "FAILED";
+  message: string;
+  createdAt?: string;
+}
+
+export interface Review {
+  id: string;
+  status: ReviewStatus;
+  summary: string;
+  model: string;
+  createdAt: string;
+  findings: ReviewFinding[];
+  validationResults: ReviewValidationResult[];
+}
+
+export interface CreateReviewResponse {
+  message: string;
+  job: {
+    id: string;
+    snapshotId: string;
+    status: ReviewJobStatus;
+    attempts: number;
+    createdAt: string;
+  };
+  snapshot: {
+    id: string;
+    sourceHash: string;
+    fileCount: number;
+    totalBytes: number;
+  };
+}
+
+export interface ReviewJobResponse {
+  id: string;
+  status: ReviewJobStatus;
+  attempts: number;
+  errorCode: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  review: Review | null;
+}
+
 interface DeleteProjectResponse {
   message: string;
 }
@@ -146,5 +224,26 @@ export async function uploadZip(
       method: "POST",
       body: formData,
     },
+  );
+}
+
+// ==========================================
+// AI CODE REVIEW
+// ==========================================
+
+export async function createProjectReview(
+  projectId: string,
+): Promise<CreateReviewResponse> {
+  return apiRequest<CreateReviewResponse>(`/projects/${projectId}/reviews`, {
+    method: "POST",
+  });
+}
+
+export async function getProjectReviewJob(
+  projectId: string,
+  jobId: string,
+): Promise<ReviewJobResponse> {
+  return apiRequest<ReviewJobResponse>(
+    `/projects/${projectId}/reviews/jobs/${jobId}`,
   );
 }
