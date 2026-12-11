@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+
 import { ApiError } from "@/lib/api";
 import {
+  createProjectReview,
   deleteProject,
   deleteProjectFile,
   getProject,
@@ -18,37 +20,54 @@ import {
   type ProjectFile,
   type ProjectFileContent,
 } from "@/lib/projects";
+
 import { useAuth } from "@/components/auth-provider";
+import { useReviewPolling } from "@/hooks/use-review-polling";
+
 import { Container } from "@/components/layout/container";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ReviewPanel } from "@/components/reviews/review-panel";
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
   const projectId = params.id;
   const router = useRouter();
+
   const { user, isLoading: isAuthLoading } = useAuth();
+  const { reviewJob, startPolling } = useReviewPolling(projectId);
 
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [selectedFile, setSelectedFile] = useState<ProjectFileContent | null>(
     null,
   );
+
   const [content, setContent] = useState("");
   const [newPath, setNewPath] = useState("");
   const [newContent, setNewContent] = useState("");
+
   const [showPasteForm, setShowPasteForm] = useState(false);
   const [showEditProject, setShowEditProject] = useState(false);
+
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+
+  const [isEditingFile, setIsEditingFile] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUpdatingProject, setIsUpdatingProject] = useState(false);
   const [isDeletingProject, setIsDeletingProject] = useState(false);
+  const [isStartingReview, setIsStartingReview] = useState(false);
+
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  // ==========================================
+  // LOAD WORKSPACE
+  // ==========================================
 
   const loadWorkspace = useCallback(async () => {
     const [projectData, fileData] = await Promise.all([
@@ -72,22 +91,24 @@ export default function ProjectWorkspacePage() {
 
     Promise.all([getProject(projectId), listProjectFiles(projectId)])
       .then(([projectData, fileData]) => {
-        if (active) {
-          setProject(projectData);
-          setFiles(fileData);
-        }
+        if (!active) return;
+
+        setProject(projectData);
+        setFiles(fileData);
       })
       .catch((err: unknown) => {
-        if (active) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Unable to load project workspace.",
-          );
-        }
+        if (!active) return;
+
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : "Unable to load project workspace.",
+        );
       })
       .finally(() => {
-        if (active) setIsLoading(false);
+        if (active) {
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -95,18 +116,52 @@ export default function ProjectWorkspacePage() {
     };
   }, [user, isAuthLoading, projectId, router]);
 
+  // ==========================================
+  // AI CODE REVIEW
+  // ==========================================
+
+  async function handleStartReview() {
+    if (files.length === 0) {
+      setError("Add at least one source file before starting a review.");
+      return;
+    }
+
+    setError("");
+    setMessage("");
+    setIsStartingReview(true);
+
+    try {
+      const result = await createProjectReview(projectId);
+
+      startPolling(result.job.id);
+      setMessage("AI review queued successfully.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Unable to start AI review.",
+      );
+    } finally {
+      setIsStartingReview(false);
+    }
+  }
+
+  // ==========================================
+  // PROJECT MANAGEMENT
+  // ==========================================
+
   function handleOpenEditProject() {
     if (!project) return;
 
     setEditName(project.name);
     setEditDescription(project.description ?? "");
     setShowEditProject((value) => !value);
+
     setError("");
     setMessage("");
   }
 
   async function handleUpdateProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
     setMessage("");
     setIsUpdatingProject(true);
@@ -118,6 +173,7 @@ export default function ProjectWorkspacePage() {
       });
 
       setProject((current) => (current ? { ...current, ...updated } : updated));
+
       setShowEditProject(false);
       setMessage("Project updated successfully.");
     } catch (err) {
@@ -152,14 +208,20 @@ export default function ProjectWorkspacePage() {
     }
   }
 
+  // ==========================================
+  // FILE OPERATIONS
+  // ==========================================
+
   async function handleSelectFile(file: ProjectFile) {
     setError("");
     setMessage("");
 
     try {
       const result = await getProjectFile(projectId, file.id);
+
       setSelectedFile(result);
       setContent(result.content);
+      setIsEditingFile(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to open file.");
     }
@@ -179,9 +241,13 @@ export default function ProjectWorkspacePage() {
       });
 
       await loadWorkspace();
+
       const updated = await getProjectFile(projectId, selectedFile.id);
+
       setSelectedFile(updated);
       setContent(updated.content);
+      setIsEditingFile(false);
+
       setMessage("File saved successfully.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to save file.");
@@ -192,6 +258,7 @@ export default function ProjectWorkspacePage() {
 
   async function handlePasteCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
     setMessage("");
 
@@ -206,7 +273,9 @@ export default function ProjectWorkspacePage() {
       setShowPasteForm(false);
       setSelectedFile(null);
       setContent("");
+
       await loadWorkspace();
+
       setMessage("Code added successfully.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to add code.");
@@ -225,6 +294,7 @@ export default function ProjectWorkspacePage() {
       }
 
       await loadWorkspace();
+
       setMessage("Upload completed successfully.");
     } catch (err) {
       setError(
@@ -248,6 +318,7 @@ export default function ProjectWorkspacePage() {
       }
 
       await loadWorkspace();
+
       setMessage("File deleted successfully.");
     } catch (err) {
       setError(
@@ -255,6 +326,10 @@ export default function ProjectWorkspacePage() {
       );
     }
   }
+
+  // ==========================================
+  // LOADING STATE
+  // ==========================================
 
   if (isAuthLoading || isLoading || !user) {
     return (
@@ -264,8 +339,14 @@ export default function ProjectWorkspacePage() {
     );
   }
 
+  // ==========================================
+  // PAGE
+  // ==========================================
+
   return (
     <main className="min-h-screen bg-background">
+      {/* HEADER */}
+
       <header className="border-b border-border bg-surface">
         <Container>
           <div className="flex min-h-16 items-center justify-between gap-4">
@@ -275,8 +356,10 @@ export default function ProjectWorkspacePage() {
             >
               CodeSage <span className="text-primary">AI</span>
             </Link>
+
             <div className="flex items-center gap-3">
               <ThemeToggle />
+
               <Button
                 size="sm"
                 variant="outline"
@@ -298,12 +381,16 @@ export default function ProjectWorkspacePage() {
             ← Back to projects
           </Link>
 
+          {/* PROJECT HEADER */}
+
           <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <Badge variant="primary">Project workspace</Badge>
-              <h1 className="mt-3 text-3xl font-bold">
+
+              <h1 className="mt-3 wrap-break-words text-3xl font-bold">
                 {project?.name ?? "Project"}
               </h1>
+
               <p className="mt-2 text-sm text-muted">
                 {project?.description || "Manage and edit your source files."}
               </p>
@@ -336,7 +423,11 @@ export default function ProjectWorkspacePage() {
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) void handleUpload(file, false);
+
+                    if (file) {
+                      void handleUpload(file, false);
+                    }
+
                     event.currentTarget.value = "";
                   }}
                 />
@@ -350,13 +441,19 @@ export default function ProjectWorkspacePage() {
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) void handleUpload(file, true);
+
+                    if (file) {
+                      void handleUpload(file, true);
+                    }
+
                     event.currentTarget.value = "";
                   }}
                 />
               </label>
             </div>
           </div>
+
+          {/* FEEDBACK */}
 
           {error && (
             <div
@@ -376,9 +473,21 @@ export default function ProjectWorkspacePage() {
             </div>
           )}
 
+          {/* AI REVIEW */}
+
+          <ReviewPanel
+            fileCount={files.length}
+            reviewJob={reviewJob}
+            isStartingReview={isStartingReview}
+            onStartReview={() => void handleStartReview()}
+          />
+
+          {/* EDIT PROJECT */}
+
           {showEditProject && (
             <Card className="mt-6" padding="lg">
               <h2 className="font-semibold">Edit project details</h2>
+
               <form onSubmit={handleUpdateProject} className="mt-4 space-y-3">
                 <input
                   value={editName}
@@ -388,6 +497,7 @@ export default function ProjectWorkspacePage() {
                   required
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
                 />
+
                 <textarea
                   value={editDescription}
                   onChange={(event) => setEditDescription(event.target.value)}
@@ -396,6 +506,7 @@ export default function ProjectWorkspacePage() {
                   maxLength={500}
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
                 />
+
                 <Button type="submit" disabled={isUpdatingProject}>
                   {isUpdatingProject ? "Saving..." : "Save project"}
                 </Button>
@@ -403,9 +514,12 @@ export default function ProjectWorkspacePage() {
             </Card>
           )}
 
+          {/* PASTE CODE */}
+
           {showPasteForm && (
             <Card className="mt-6" padding="lg">
               <h2 className="font-semibold">Add code</h2>
+
               <form onSubmit={handlePasteCode} className="mt-4 space-y-3">
                 <input
                   value={newPath}
@@ -415,6 +529,7 @@ export default function ProjectWorkspacePage() {
                   required
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
                 />
+
                 <textarea
                   value={newContent}
                   onChange={(event) => setNewContent(event.target.value)}
@@ -424,15 +539,21 @@ export default function ProjectWorkspacePage() {
                   required
                   className="w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm"
                 />
+
                 <Button type="submit">Add file</Button>
               </form>
             </Card>
           )}
 
-          <div className="mt-8 grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <Card padding="none">
+          {/* PROJECT FILES AND EDITOR */}
+
+          <div className="mt-8 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+            {/* FILE LIST */}
+
+            <Card padding="none" className="min-w-0 max-w-full">
               <div className="border-b border-border px-4 py-4">
                 <h2 className="font-semibold">Project files</h2>
+
                 <p className="mt-1 text-xs text-muted">{files.length} files</p>
               </div>
 
@@ -445,7 +566,7 @@ export default function ProjectWorkspacePage() {
                   {files.map((file) => (
                     <div
                       key={file.id}
-                      className={`mb-1 flex items-center gap-2 rounded-lg px-2 py-2 ${
+                      className={`mb-1 flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 ${
                         selectedFile?.id === file.id
                           ? "bg-primary/10"
                           : "hover:bg-surface-muted"
@@ -458,11 +579,12 @@ export default function ProjectWorkspacePage() {
                       >
                         {file.path}
                       </button>
+
                       <button
                         type="button"
                         onClick={() => void handleDeleteFile(file)}
                         title="Delete file"
-                        className="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10"
+                        className="shrink-0 rounded px-2 py-1 text-xs text-danger hover:bg-danger/10"
                       >
                         Delete
                       </button>
@@ -472,7 +594,9 @@ export default function ProjectWorkspacePage() {
               )}
             </Card>
 
-            <Card padding="none" className="min-w-0 overflow-hidden">
+            {/* CODE EDITOR */}
+
+            <Card padding="none" className="min-w-0 max-w-full overflow-hidden">
               {selectedFile ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -480,24 +604,67 @@ export default function ProjectWorkspacePage() {
                       <h2 className="truncate text-sm font-semibold">
                         {selectedFile.path}
                       </h2>
+
                       <p className="text-xs text-muted">
                         {selectedFile.language}
+                        {" · "}
+                        {isEditingFile ? "Editing" : "Read only"}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      onClick={() => void handleSaveFile()}
-                      disabled={isSaving}
-                    >
-                      {isSaving ? "Saving..." : "Save changes"}
-                    </Button>
+
+                    <div className="flex shrink-0 gap-2">
+                      {isEditingFile ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setContent(selectedFile.content);
+                              setIsEditingFile(false);
+                              setError("");
+                              setMessage("");
+                            }}
+                            disabled={isSaving}
+                          >
+                            Cancel
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            onClick={() => void handleSaveFile()}
+                            disabled={isSaving}
+                          >
+                            {isSaving ? "Saving..." : "Save"}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setIsEditingFile(true);
+                            setMessage("");
+                            setError("");
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <textarea
-                    value={content}
-                    onChange={(event) => setContent(event.target.value)}
-                    spellCheck={false}
-                    className="min-h-137.5 w-full resize-y bg-surface p-4 font-mono text-sm leading-6 text-foreground outline-none"
-                  />
+
+                  {isEditingFile ? (
+                    <textarea
+                      value={content}
+                      onChange={(event) => setContent(event.target.value)}
+                      spellCheck={false}
+                      autoFocus
+                      className="min-h-137.5 w-full resize-y bg-surface p-4 font-mono text-sm leading-6 text-foreground outline-none"
+                    />
+                  ) : (
+                    <pre className="min-h-137.5 max-w-full overflow-auto whitespace-pre-wrap wrap-break-words bg-surface p-4 font-mono text-sm leading-6 text-foreground">
+                      {selectedFile.content}
+                    </pre>
+                  )}
                 </>
               ) : (
                 <div className="flex min-h-137.5 items-center justify-center p-8 text-center">
@@ -505,7 +672,9 @@ export default function ProjectWorkspacePage() {
                     <div className="font-mono text-3xl text-primary">
                       {"</>"}
                     </div>
+
                     <h2 className="mt-4 font-semibold">Code editor</h2>
+
                     <p className="mt-2 text-sm text-muted">
                       Select a file to view and edit its source code.
                     </p>
