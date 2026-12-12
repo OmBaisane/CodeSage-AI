@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ReviewPanel } from "@/components/reviews/review-panel";
+import { ReviewHistory } from "@/components/reviews/review-history";
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
@@ -339,6 +340,11 @@ export default function ProjectWorkspacePage() {
     );
   }
 
+  const historyRefreshKey =
+    reviewJob && ["COMPLETED", "FAILED", "CANCELLED"].includes(reviewJob.status)
+      ? `${reviewJob.id}:${reviewJob.status}`
+      : "initial";
+
   // ==========================================
   // PAGE
   // ==========================================
@@ -481,6 +487,8 @@ export default function ProjectWorkspacePage() {
             isStartingReview={isStartingReview}
             onStartReview={() => void handleStartReview()}
           />
+
+          <ReviewHistory projectId={projectId} refreshKey={historyRefreshKey} />
 
           {/* EDIT PROJECT */}
 

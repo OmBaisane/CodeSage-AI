@@ -44,6 +44,8 @@ describe('ReviewsService', () => {
     },
     review: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
       create: vi.fn(),
     },
     reviewSnapshot: {
@@ -115,10 +117,13 @@ describe('ReviewsService', () => {
 
     projectsService.findOne.mockResolvedValue({ id: projectId });
 
-    prisma.$transaction.mockImplementation(
-      async (callback: (transaction: typeof prisma) => unknown) =>
-        callback(prisma),
-    );
+    prisma.$transaction.mockImplementation(async (input: unknown) => {
+      if (Array.isArray(input)) {
+        return Promise.all(input);
+      }
+
+      return (input as (transaction: typeof prisma) => unknown)(prisma);
+    });
 
     service = new ReviewsService(
       prisma as unknown as PrismaService,
@@ -159,6 +164,105 @@ describe('ReviewsService', () => {
     await expect(service.processNextQueuedReview()).resolves.toEqual({
       status: 'IDLE',
     });
+  });
+
+  it('returns paginated review history for a project owner', async () => {
+    const reviews = [
+      {
+        id: 'review-1',
+        status: 'COMPLETED',
+        summary: 'Review completed.',
+        model: 'test-model',
+        createdAt: new Date(),
+        job: {
+          id: jobId,
+          status: 'COMPLETED',
+          attempts: 1,
+          createdAt: new Date(),
+          finishedAt: new Date(),
+        },
+        _count: {
+          findings: 3,
+        },
+      },
+    ];
+
+    prisma.review.findMany.mockResolvedValue(reviews);
+    prisma.review.count.mockResolvedValue(21);
+
+    const result = await service.getReviewHistory(userId, projectId, 2, 10);
+
+    expect(projectsService.findOne).toHaveBeenCalledWith(userId, projectId);
+
+    expect(prisma.review.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          job: {
+            snapshot: {
+              projectId,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip: 10,
+        take: 10,
+      }),
+    );
+
+    expect(prisma.review.count).toHaveBeenCalledWith({
+      where: {
+        job: {
+          snapshot: {
+            projectId,
+          },
+        },
+      },
+    });
+
+    expect(result).toEqual({
+      data: reviews,
+      pagination: {
+        page: 2,
+        limit: 10,
+        total: 21,
+        totalPages: 3,
+      },
+    });
+  });
+
+  it('caps review history page size at 50', async () => {
+    prisma.review.findMany.mockResolvedValue([]);
+    prisma.review.count.mockResolvedValue(0);
+
+    const result = await service.getReviewHistory(userId, projectId, 1, 100);
+
+    expect(prisma.review.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 0,
+        take: 50,
+      }),
+    );
+
+    expect(result.pagination.limit).toBe(50);
+    expect(result.pagination.totalPages).toBe(0);
+  });
+
+  it('rejects invalid review history pagination parameters', async () => {
+    await expect(
+      service.getReviewHistory(userId, projectId, 0, 10),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.getReviewHistory(userId, projectId, 1, 0),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.getReviewHistory(userId, projectId, 1.5, 10),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
   });
 
   it('returns the review for an authenticated project owner', async () => {

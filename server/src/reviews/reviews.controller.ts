@@ -5,6 +5,9 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  Query,
+  DefaultValuePipe,
+  ParseIntPipe,
 } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { ReviewsService } from './reviews.service.js';
@@ -12,6 +15,21 @@ import { ReviewsService } from './reviews.service.js';
 @Controller('projects/:projectId/reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
+
+  @Get()
+  getReviewHistory(
+    @Req() request: AuthenticatedRequest,
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+  ) {
+    return this.reviewsService.getReviewHistory(
+      request.user.id,
+      projectId,
+      page,
+      limit,
+    );
+  }
 
   @Post()
   createReview(

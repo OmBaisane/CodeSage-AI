@@ -98,6 +98,44 @@ export interface Review {
   validationResults: ReviewValidationResult[];
 }
 
+export interface ReviewHistoryItem {
+  id: string;
+  status: ReviewStatus;
+  summary: string;
+  model: string;
+  createdAt: string;
+  job: {
+    id: string;
+    status: ReviewJobStatus;
+    attempts: number;
+    createdAt: string;
+    finishedAt: string | null;
+  };
+  _count: {
+    findings: number;
+  };
+}
+
+export interface ReviewHistoryResponse {
+  data: ReviewHistoryItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface ReviewDetail extends Review {
+  job: {
+    id: string;
+    status: ReviewJobStatus;
+    attempts: number;
+    createdAt: string;
+    finishedAt: string | null;
+  };
+}
+
 export interface CreateReviewResponse {
   message: string;
   job: {
@@ -246,4 +284,21 @@ export async function getProjectReviewJob(
   return apiRequest<ReviewJobResponse>(
     `/projects/${projectId}/reviews/jobs/${jobId}`,
   );
+}
+
+export async function listProjectReviewHistory(
+  projectId: string,
+  page = 1,
+  limit = 10,
+): Promise<ReviewHistoryResponse> {
+  return apiRequest<ReviewHistoryResponse>(
+    `/projects/${projectId}/reviews?page=${page}&limit=${limit}`,
+  );
+}
+
+export async function getProjectReview(
+  projectId: string,
+  reviewId: string,
+): Promise<ReviewDetail> {
+  return apiRequest<ReviewDetail>(`/projects/${projectId}/reviews/${reviewId}`);
 }

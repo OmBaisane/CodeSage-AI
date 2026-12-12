@@ -20,6 +20,76 @@ export class ReviewsService {
     private readonly configService: ConfigService,
   ) {}
 
+  async getReviewHistory(
+    userId: string,
+    projectId: string,
+    page = 1,
+    limit = 10,
+  ) {
+    await this.projectsService.findOne(userId, projectId);
+
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1
+    ) {
+      throw new BadRequestException('Invalid pagination parameters.');
+    }
+
+    const pageSize = Math.min(limit, 50);
+    const skip = (page - 1) * pageSize;
+
+    const where = {
+      job: {
+        snapshot: {
+          projectId,
+        },
+      },
+    };
+
+    const [reviews, total] = await this.prisma.$transaction([
+      this.prisma.review.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+        select: {
+          id: true,
+          status: true,
+          summary: true,
+          model: true,
+          createdAt: true,
+          job: {
+            select: {
+              id: true,
+              status: true,
+              attempts: true,
+              createdAt: true,
+              finishedAt: true,
+            },
+          },
+          _count: {
+            select: {
+              findings: true,
+            },
+          },
+        },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+
+    return {
+      data: reviews,
+      pagination: {
+        page,
+        limit: pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    };
+  }
+
   async getReview(userId: string, projectId: string, reviewId: string) {
     await this.projectsService.findOne(userId, projectId);
 
