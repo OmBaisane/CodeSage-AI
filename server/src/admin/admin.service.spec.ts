@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminService } from './admin.service.js';
@@ -17,12 +21,24 @@ describe('AdminService', () => {
       count: vi.fn(),
     },
     $transaction: vi.fn(),
+    project: {
+      count: vi.fn(),
+    },
+    review: {
+      count: vi.fn(),
+    },
+    reviewJob: {
+      groupBy: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
   };
 
   const transaction = {
     user: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
+      count: vi.fn(),
     },
     session: {
       updateMany: vi.fn(),
@@ -186,5 +202,243 @@ describe('AdminService', () => {
 
     expect(result.data).toEqual(logs);
     expect(result.pagination.total).toBe(1);
+  });
+
+  it('returns admin overview statistics', async () => {
+    prisma.user.count
+      .mockResolvedValueOnce(10)
+      .mockResolvedValueOnce(8)
+      .mockResolvedValueOnce(2);
+
+    prisma.project.count.mockResolvedValue(15);
+    prisma.review.count.mockResolvedValue(12);
+
+    prisma.reviewJob.groupBy.mockResolvedValue([
+      { status: 'QUEUED', _count: { _all: 2 } },
+      { status: 'COMPLETED', _count: { _all: 8 } },
+      { status: 'FAILED', _count: { _all: 1 } },
+    ]);
+
+    await expect(service.getOverview()).resolves.toEqual({
+      users: {
+        total: 10,
+        active: 8,
+        suspended: 2,
+      },
+      projects: {
+        total: 15,
+      },
+      reviews: {
+        total: 12,
+      },
+      reviewJobs: {
+        QUEUED: 2,
+        PROCESSING: 0,
+        COMPLETED: 8,
+        FAILED: 1,
+        CANCELLED: 0,
+      },
+    });
+  });
+
+  it('retrieves review jobs with pagination and project information', async () => {
+    const jobs = [
+      {
+        id: 'job-1',
+        status: 'FAILED',
+        attempts: 3,
+        snapshot: {
+          project: {
+            id: 'project-1',
+            name: 'Test Project',
+            user: {
+              id: 'user-1',
+              email: 'user@example.com',
+            },
+          },
+        },
+      },
+    ];
+
+    prisma.reviewJob.findMany.mockResolvedValue(jobs);
+    prisma.reviewJob.count.mockResolvedValue(1);
+
+    const result = await service.findReviewJobs({
+      status: 'FAILED',
+      page: 1,
+      limit: 20,
+    });
+
+    expect(result.data).toEqual(jobs);
+    expect(result.pagination.total).toBe(1);
+
+    const query = prisma.reviewJob.findMany.mock.calls[0][0];
+
+    expect(query.where).toEqual({ status: 'FAILED' });
+    expect(query.select.snapshot.select.project.select.user.select).toEqual({
+      id: true,
+      email: true,
+    });
+  });
+
+  it('promotes a USER to ADMIN and creates an audit log', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'user-2',
+      role: 'USER',
+      status: 'ACTIVE',
+    });
+
+    transaction.user.updateMany.mockResolvedValue({ count: 1 });
+    transaction.auditLog.create.mockResolvedValue({});
+
+    const result = await service.updateUserRole('admin-1', 'user-2', {
+      role: 'ADMIN',
+    });
+
+    expect(result.role).toBe('ADMIN');
+
+    expect(transaction.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'user-2',
+        role: 'USER',
+        status: 'ACTIVE',
+      },
+      data: {
+        role: 'ADMIN',
+      },
+    });
+
+    expect(transaction.auditLog.create).toHaveBeenCalledWith({
+      data: {
+        actorId: 'admin-1',
+        targetUserId: 'user-2',
+        action: 'USER_ROLE_CHANGED',
+        metadata: {
+          previousRole: 'USER',
+          newRole: 'ADMIN',
+        },
+      },
+    });
+  });
+
+  it('demotes an ADMIN when another active ADMIN exists', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'admin-2',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+
+    transaction.user.count.mockResolvedValue(2);
+    transaction.user.updateMany.mockResolvedValue({ count: 1 });
+    transaction.auditLog.create.mockResolvedValue({});
+
+    const result = await service.updateUserRole('admin-1', 'admin-2', {
+      role: 'USER',
+    });
+
+    expect(result.role).toBe('USER');
+
+    expect(transaction.user.count).toHaveBeenCalledWith({
+      where: {
+        role: 'ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+
+    expect(transaction.user.updateMany).toHaveBeenCalled();
+    expect(transaction.auditLog.create).toHaveBeenCalled();
+  });
+
+  it('prevents demoting the last active ADMIN', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'admin-2',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+
+    transaction.user.count.mockResolvedValue(1);
+
+    await expect(
+      service.updateUserRole('admin-1', 'admin-2', {
+        role: 'USER',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('prevents an ADMIN from changing their own role', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+
+    await expect(
+      service.updateUserRole('admin-1', 'admin-1', {
+        role: 'USER',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects role changes for a non-existent user', async () => {
+    transaction.user.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.updateUserRole('admin-1', 'missing-user', {
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not update or audit when the user already has the requested role', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'user-2',
+      role: 'USER',
+      status: 'ACTIVE',
+    });
+
+    const result = await service.updateUserRole('admin-1', 'user-2', {
+      role: 'USER',
+    });
+
+    expect(result.role).toBe('USER');
+    expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a concurrent role update', async () => {
+    transaction.user.findUnique.mockResolvedValue({
+      id: 'user-2',
+      role: 'USER',
+      status: 'ACTIVE',
+    });
+
+    transaction.user.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.updateUserRole('admin-1', 'user-2', {
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow(ConflictException);
+
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('converts Prisma serialization conflicts into ConflictException', async () => {
+    prisma.$transaction.mockRejectedValueOnce({
+      code: 'P2034',
+    });
+
+    await expect(
+      service.updateUserRole('admin-1', 'user-2', {
+        role: 'ADMIN',
+      }),
+    ).rejects.toThrow(ConflictException);
   });
 });

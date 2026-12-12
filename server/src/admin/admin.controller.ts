@@ -13,11 +13,15 @@ import { Roles } from '../auth/roles.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import {
   adminAuditLogsQuerySchema,
+  adminReviewJobsQuerySchema,
   adminUsersQuerySchema,
   updateUserStatusSchema,
   type AdminAuditLogsQuery,
+  type AdminReviewJobsQuery,
   type AdminUsersQuery,
   type UpdateUserStatusInput,
+  updateUserRoleSchema,
+  type UpdateUserRoleInput,
 } from './admin.schemas.js';
 import { AdminService } from './admin.service.js';
 
@@ -55,5 +59,28 @@ export class AdminController {
     query: AdminAuditLogsQuery,
   ) {
     return this.adminService.findAuditLogs(query);
+  }
+
+  @Get('overview')
+  getOverview() {
+    return this.adminService.getOverview();
+  }
+
+  @Get('review-jobs')
+  findReviewJobs(
+    @Query(new ZodValidationPipe(adminReviewJobsQuerySchema))
+    query: AdminReviewJobsQuery,
+  ) {
+    return this.adminService.findReviewJobs(query);
+  }
+
+  @Patch('users/:id/role')
+  updateUserRole(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) userId: string,
+    @Body(new ZodValidationPipe(updateUserRoleSchema))
+    input: UpdateUserRoleInput,
+  ) {
+    return this.adminService.updateUserRole(request.user.id, userId, input);
   }
 }

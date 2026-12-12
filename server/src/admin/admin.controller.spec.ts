@@ -8,6 +8,8 @@ describe('AdminController', () => {
     findUser: vi.fn(),
     updateUserStatus: vi.fn(),
     findAuditLogs: vi.fn(),
+    getOverview: vi.fn(),
+    findReviewJobs: vi.fn(),
   };
 
   const controller = new AdminController(
@@ -61,5 +63,43 @@ describe('AdminController', () => {
     });
 
     expect(adminService.findAuditLogs).toHaveBeenCalledWith(query);
+  });
+
+  it('delegates overview retrieval to AdminService', async () => {
+    const overview = {
+      users: {
+        total: 10,
+        active: 8,
+        suspended: 2,
+      },
+    };
+
+    adminService.getOverview.mockResolvedValue(overview);
+
+    await expect(controller.getOverview()).resolves.toEqual(overview);
+
+    expect(adminService.getOverview).toHaveBeenCalledOnce();
+  });
+
+  it('delegates review job retrieval to AdminService', async () => {
+    const query = {
+      status: 'FAILED' as const,
+      page: 1,
+      limit: 20,
+    };
+
+    adminService.findReviewJobs.mockResolvedValue({
+      data: [],
+      pagination: {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+      },
+    });
+
+    await controller.findReviewJobs(query);
+
+    expect(adminService.findReviewJobs).toHaveBeenCalledWith(query);
   });
 });

@@ -7,8 +7,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   AdminAuditLogsQuery,
+  AdminReviewJobsQuery,
   AdminUsersQuery,
   UpdateUserStatusInput,
+  UpdateUserRoleInput,
 } from './admin.schemas.js';
 
 @Injectable()
@@ -174,6 +176,113 @@ export class AdminService {
     });
   }
 
+  async updateUserRole(
+    actorId: string,
+    targetUserId: string,
+    input: UpdateUserRoleInput,
+  ) {
+    try {
+      return await this.prisma.$transaction(
+        async (transaction) => {
+          const user = await transaction.user.findUnique({
+            where: { id: targetUserId },
+            select: {
+              id: true,
+              role: true,
+              status: true,
+            },
+          });
+
+          if (!user) {
+            throw new NotFoundException('User not found.');
+          }
+
+          if (actorId === targetUserId) {
+            throw new BadRequestException(
+              'You cannot change your own account role.',
+            );
+          }
+
+          if (user.role === input.role) {
+            return {
+              message: 'User already has the requested role.',
+              role: user.role,
+            };
+          }
+
+          if (
+            user.role === 'ADMIN' &&
+            input.role === 'USER' &&
+            user.status === 'ACTIVE'
+          ) {
+            const activeAdminCount = await transaction.user.count({
+              where: {
+                role: 'ADMIN',
+                status: 'ACTIVE',
+              },
+            });
+
+            if (activeAdminCount <= 1) {
+              throw new BadRequestException(
+                'Cannot demote the last active administrator.',
+              );
+            }
+          }
+
+          const result = await transaction.user.updateMany({
+            where: {
+              id: targetUserId,
+              role: user.role,
+              status: user.status,
+            },
+            data: {
+              role: input.role,
+            },
+          });
+
+          if (result.count !== 1) {
+            throw new ConflictException(
+              'User role changed concurrently. Please retry.',
+            );
+          }
+
+          await transaction.auditLog.create({
+            data: {
+              actorId,
+              targetUserId,
+              action: 'USER_ROLE_CHANGED',
+              metadata: {
+                previousRole: user.role,
+                newRole: input.role,
+              },
+            },
+          });
+
+          return {
+            message: 'User role updated successfully.',
+            role: input.role,
+          };
+        },
+        {
+          isolationLevel: 'Serializable',
+        },
+      );
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Concurrent role update detected. Please retry.',
+        );
+      }
+
+      throw error;
+    }
+  }
+
   async findAuditLogs(query: AdminAuditLogsQuery) {
     const { action, page, limit } = query;
 
@@ -209,6 +318,122 @@ export class AdminService {
 
     return {
       data: logs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async getOverview() {
+    const [
+      totalUsers,
+      activeUsers,
+      suspendedUsers,
+      totalProjects,
+      totalReviews,
+      reviewJobGroups,
+    ] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.user.count({
+        where: { status: 'ACTIVE' },
+      }),
+      this.prisma.user.count({
+        where: { status: 'SUSPENDED' },
+      }),
+      this.prisma.project.count(),
+      this.prisma.review.count(),
+      this.prisma.reviewJob.groupBy({
+        by: ['status'],
+        _count: {
+          _all: true,
+        },
+      }),
+    ]);
+
+    const reviewJobs = {
+      QUEUED: 0,
+      PROCESSING: 0,
+      COMPLETED: 0,
+      FAILED: 0,
+      CANCELLED: 0,
+    };
+
+    for (const group of reviewJobGroups) {
+      reviewJobs[group.status] = group._count._all;
+    }
+
+    return {
+      users: {
+        total: totalUsers,
+        active: activeUsers,
+        suspended: suspendedUsers,
+      },
+      projects: {
+        total: totalProjects,
+      },
+      reviews: {
+        total: totalReviews,
+      },
+      reviewJobs,
+    };
+  }
+
+  async findReviewJobs(query: AdminReviewJobsQuery) {
+    const { status, page, limit } = query;
+
+    const where = status ? { status } : {};
+
+    const [jobs, total] = await this.prisma.$transaction([
+      this.prisma.reviewJob.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          status: true,
+          attempts: true,
+          errorCode: true,
+          startedAt: true,
+          finishedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          review: {
+            select: {
+              id: true,
+              status: true,
+              completedAt: true,
+            },
+          },
+          snapshot: {
+            select: {
+              id: true,
+              fileCount: true,
+              totalBytes: true,
+              project: {
+                select: {
+                  id: true,
+                  name: true,
+                  user: {
+                    select: {
+                      id: true,
+                      email: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.reviewJob.count({ where }),
+    ]);
+
+    return {
+      data: jobs,
       pagination: {
         page,
         limit,
