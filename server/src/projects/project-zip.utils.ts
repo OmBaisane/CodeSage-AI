@@ -101,7 +101,12 @@ export async function extractProjectZip(
           }
 
           if (isDirectory) {
-            if (filePaths.has(entryPath)) {
+            const hasFileAncestor = Array.from(filePaths).some(
+              (filePath) =>
+                entryPath === filePath || entryPath.startsWith(`${filePath}/`),
+            );
+
+            if (hasFileAncestor) {
               fail('ZIP contains conflicting file and directory paths.');
               return;
             }
@@ -120,13 +125,17 @@ export async function extractProjectZip(
             return;
           }
 
-          if (
-            Array.from(paths).some(
-              (existingPath) =>
-                existingPath.startsWith(`${entryPath}/`) ||
-                entryPath.startsWith(`${existingPath}/`),
-            )
-          ) {
+          const hasConflictingFile = Array.from(filePaths).some(
+            (filePath) =>
+              filePath.startsWith(`${entryPath}/`) ||
+              entryPath.startsWith(`${filePath}/`),
+          );
+
+          const hasNestedEntry = Array.from(paths).some((existingPath) =>
+            existingPath.startsWith(`${entryPath}/`),
+          );
+
+          if (hasConflictingFile || hasNestedEntry) {
             fail('ZIP contains conflicting file and directory paths.');
             return;
           }

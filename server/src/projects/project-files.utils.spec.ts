@@ -3,6 +3,7 @@ import {
   calculateContentHash,
   detectLanguage,
   getFileSize,
+  MAX_FILE_SIZE,
   normalizeFilePath,
   validateFileContent,
 } from './project-files.utils.js';
@@ -27,6 +28,18 @@ describe('Project file utilities', () => {
 
     it('rejects empty path segments', () => {
       expect(() => normalizeFilePath('src//app.ts')).toThrow();
+    });
+
+    it('rejects null bytes in paths', () => {
+      expect(() => normalizeFilePath('src/\0app.ts')).toThrow();
+    });
+
+    it('rejects current-directory segments', () => {
+      expect(() => normalizeFilePath('src/./app.ts')).toThrow();
+    });
+
+    it('rejects paths exceeding 500 characters', () => {
+      expect(() => normalizeFilePath(`${'a'.repeat(498)}.ts`)).toThrow();
     });
   });
 
@@ -59,6 +72,16 @@ describe('Project file utilities', () => {
 
     it('rejects binary content', () => {
       expect(() => validateFileContent('hello\0world')).toThrow();
+    });
+
+    it('rejects files exceeding 1 MB', () => {
+      expect(() =>
+        validateFileContent('a'.repeat(MAX_FILE_SIZE + 1)),
+      ).toThrow();
+    });
+
+    it('calculates multibyte UTF-8 content size correctly', () => {
+      expect(getFileSize('नमस्ते')).toBe(Buffer.byteLength('नमस्ते', 'utf8'));
     });
   });
 

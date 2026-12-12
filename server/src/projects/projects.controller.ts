@@ -118,6 +118,8 @@ export class ProjectsController {
       limits: {
         fileSize: MAX_FILE_SIZE,
         files: 1,
+        fields: 0,
+        parts: 1,
       },
     }),
   )
@@ -136,6 +138,8 @@ export class ProjectsController {
       limits: {
         fileSize: MAX_ZIP_SIZE,
         files: 1,
+        fields: 0,
+        parts: 1,
       },
     }),
   )

@@ -19,7 +19,7 @@ async function bootstrap() {
     origin: new URL(trustedOrigin).origin,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    allowedHeaders: ['Content-Type'],
   });
 
   app.enableShutdownHooks();

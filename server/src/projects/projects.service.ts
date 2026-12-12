@@ -20,10 +20,37 @@ import {
   validateFileContent,
 } from './project-files.utils.js';
 import { extractProjectZip } from './project-zip.utils.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 @Injectable()
 export class ProjectsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async runQuotaTransaction<T>(
+    operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    const maxAttempts = 3;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await this.prisma.$transaction(operation, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        const isSerializationConflict =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2034';
+
+        if (!isSerializationConflict || attempt === maxAttempts) {
+          throw error;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, attempt * 50));
+      }
+    }
+
+    throw new Error('Transaction retry limit exceeded.');
+  }
 
   async create(userId: string, input: CreateProjectInput) {
     return this.prisma.project.create({
@@ -214,7 +241,7 @@ export class ProjectsService {
 
     const contentHash = calculateContentHash(input.content);
 
-    return this.prisma.$transaction(async (transaction) => {
+    return this.runQuotaTransaction(async (transaction) => {
       const existingFile = await transaction.projectFile.findUnique({
         where: {
           projectId_path: {
@@ -333,7 +360,7 @@ export class ProjectsService {
       );
     }
 
-    return this.prisma.$transaction(async (transaction) => {
+    return this.runQuotaTransaction(async (transaction) => {
       const existingFiles = await transaction.projectFile.findMany({
         where: { projectId },
         select: {
