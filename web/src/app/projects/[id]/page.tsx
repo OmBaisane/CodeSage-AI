@@ -345,6 +345,12 @@ export default function ProjectWorkspacePage() {
       ? `${reviewJob.id}:${reviewJob.status}`
       : "initial";
 
+  const isProjectDirty =
+    editName !== (project?.name ?? "") ||
+    editDescription !== (project?.description ?? "");
+
+  const isFileDirty = selectedFile !== null && content !== selectedFile.content;
+
   // ==========================================
   // PAGE
   // ==========================================
@@ -459,6 +465,75 @@ export default function ProjectWorkspacePage() {
             </div>
           </div>
 
+          {/* EDIT PROJECT */}
+
+          {showEditProject && (
+            <Card className="mt-6" padding="lg">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="primary">EDITING PROJECT</Badge>
+                    {isProjectDirty && (
+                      <Badge variant="warning">Unsaved changes</Badge>
+                    )}
+                  </div>
+
+                  <h2 className="mt-2 text-lg font-semibold">
+                    Edit project details
+                  </h2>
+
+                  <p className="mt-1 text-sm text-muted">
+                    Update your project name and description.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleUpdateProject} className="mt-4 space-y-3">
+                <input
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                  placeholder="Project name"
+                  maxLength={120}
+                  required
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                />
+
+                <textarea
+                  value={editDescription}
+                  onChange={(event) => setEditDescription(event.target.value)}
+                  placeholder="Project description (optional)"
+                  rows={3}
+                  maxLength={500}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                />
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isUpdatingProject}
+                    onClick={() => {
+                      setEditName(project?.name ?? "");
+                      setEditDescription(project?.description ?? "");
+                      setShowEditProject(false);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    type="submit"
+                    disabled={
+                      isUpdatingProject || !isProjectDirty || !editName.trim()
+                    }
+                  >
+                    {isUpdatingProject ? "Saving..." : "Save changes"}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+
           {/* FEEDBACK */}
 
           {error && (
@@ -489,38 +564,6 @@ export default function ProjectWorkspacePage() {
           />
 
           <ReviewHistory projectId={projectId} refreshKey={historyRefreshKey} />
-
-          {/* EDIT PROJECT */}
-
-          {showEditProject && (
-            <Card className="mt-6" padding="lg">
-              <h2 className="font-semibold">Edit project details</h2>
-
-              <form onSubmit={handleUpdateProject} className="mt-4 space-y-3">
-                <input
-                  value={editName}
-                  onChange={(event) => setEditName(event.target.value)}
-                  placeholder="Project name"
-                  maxLength={120}
-                  required
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                />
-
-                <textarea
-                  value={editDescription}
-                  onChange={(event) => setEditDescription(event.target.value)}
-                  placeholder="Project description (optional)"
-                  rows={3}
-                  maxLength={500}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                />
-
-                <Button type="submit" disabled={isUpdatingProject}>
-                  {isUpdatingProject ? "Saving..." : "Save project"}
-                </Button>
-              </form>
-            </Card>
-          )}
 
           {/* PASTE CODE */}
 
@@ -613,11 +656,19 @@ export default function ProjectWorkspacePage() {
                         {selectedFile.path}
                       </h2>
 
-                      <p className="text-xs text-muted">
-                        {selectedFile.language}
-                        {" · "}
-                        {isEditingFile ? "Editing" : "Read only"}
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-muted">
+                          {selectedFile.language}
+                        </span>
+
+                        <Badge variant={isEditingFile ? "primary" : "default"}>
+                          {isEditingFile ? "EDITING FILE" : "READ ONLY"}
+                        </Badge>
+
+                        {isEditingFile && isFileDirty && (
+                          <Badge variant="warning">Unsaved changes</Badge>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex shrink-0 gap-2">
@@ -632,7 +683,7 @@ export default function ProjectWorkspacePage() {
                               setError("");
                               setMessage("");
                             }}
-                            disabled={isSaving}
+                            disabled={isSaving || !isFileDirty}
                           >
                             Cancel
                           </Button>
@@ -640,9 +691,9 @@ export default function ProjectWorkspacePage() {
                           <Button
                             size="sm"
                             onClick={() => void handleSaveFile()}
-                            disabled={isSaving}
+                            disabled={isSaving || !isFileDirty}
                           >
-                            {isSaving ? "Saving..." : "Save"}
+                            {isSaving ? "Saving..." : "Save changes"}
                           </Button>
                         </>
                       ) : (
