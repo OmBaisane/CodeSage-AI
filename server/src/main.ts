@@ -13,7 +13,6 @@ async function bootstrap() {
 
   app.use(helmet());
   app.use(cookieParser());
-  app.use(createOriginMiddleware(trustedOrigin));
 
   app.enableCors({
     origin: new URL(trustedOrigin).origin,
@@ -21,6 +20,8 @@ async function bootstrap() {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type'],
   });
+
+  app.use(createOriginMiddleware(trustedOrigin));
 
   app.enableShutdownHooks();
 

@@ -38,10 +38,13 @@ export class AuthController {
   ) {}
 
   private getSessionCookieOptions(): CookieOptions {
+    const isProduction =
+      this.config.getOrThrow<string>('NODE_ENV') === 'production';
+
     return {
       httpOnly: true,
-      secure: this.config.getOrThrow<string>('NODE_ENV') === 'production',
-      sameSite: 'lax',
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'lax',
       path: '/',
     };
   }

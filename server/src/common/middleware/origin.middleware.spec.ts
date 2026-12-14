@@ -52,14 +52,14 @@ describe('createOriginMiddleware', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('rejects cross-site requests', () => {
+  it('allows cross-site requests from the trusted origin', () => {
     const { next, status } = execute('POST', {
       origin: 'http://localhost:3000',
       'sec-fetch-site': 'cross-site',
     });
 
-    expect(status).toHaveBeenCalledWith(403);
-    expect(next).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+    expect(status).not.toHaveBeenCalled();
   });
 
   it('allows GET requests without origin verification', () => {

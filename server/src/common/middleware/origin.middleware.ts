@@ -10,9 +10,8 @@ export function createOriginMiddleware(trustedOrigin: string): RequestHandler {
     }
 
     const origin = req.get('origin');
-    const fetchSite = req.get('sec-fetch-site');
 
-    if (origin !== allowedOrigin || fetchSite === 'cross-site') {
+    if (origin !== allowedOrigin) {
       return res.status(403).json({
         statusCode: 403,
         message: 'Request origin is not allowed.',
