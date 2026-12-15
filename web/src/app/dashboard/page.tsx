@@ -8,7 +8,6 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import {
   createProject as createProjectRequest,
@@ -16,18 +15,25 @@ import {
   type Project,
 } from "@/lib/projects";
 import { useAuth } from "@/components/auth-provider";
-import { Container } from "@/components/layout/container";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { DashboardIcon as Icon } from "@/components/dashboard/dashboard-icon";
+import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { ProjectCard } from "@/components/dashboard/project-card";
+import { AppShell } from "@/components/layout/app-shell";
 
 type ProjectSortOption = "updated" | "created" | "name";
 
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export default function DashboardPage() {
-  const router = useRouter();
-  const { user, isLoading: isAuthLoading, logout } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,7 +44,6 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<ProjectSortOption>("updated");
   const [error, setError] = useState("");
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -59,78 +64,44 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isAuthLoading || !user) return;
 
-    let isActive = true;
-
-    async function fetchProjects() {
-      try {
-        const result = await listProjects();
-
-        if (isActive) {
-          setProjects(result);
-          setError("");
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Unable to load your projects. Please try again.",
-          );
-        }
-      } finally {
-        if (isActive) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void fetchProjects();
-
-    return () => {
-      isActive = false;
-    };
-  }, [user, isAuthLoading]);
+    void loadProjects();
+  }, [user, isAuthLoading, loadProjects]);
 
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    const result = projects.filter((project) => {
-      if (!query) return true;
-
-      return (
-        project.name.toLowerCase().includes(query) ||
-        (project.description ?? "").toLowerCase().includes(query)
-      );
-    });
-
-    return result.sort((a, b) => {
-      switch (sortBy) {
-        case "created":
+    return projects
+      .filter(
+        (project) =>
+          !query ||
+          project.name.toLowerCase().includes(query) ||
+          (project.description ?? "").toLowerCase().includes(query),
+      )
+      .sort((a, b) => {
+        if (sortBy === "created") {
           return (
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           );
+        }
 
-        case "name":
+        if (sortBy === "name") {
           return a.name.localeCompare(b.name);
+        }
 
-        case "updated":
-        default:
-          return (
-            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-          );
-      }
-    });
+        return (
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
+      });
   }, [projects, searchQuery, sortBy]);
 
-  const totalFiles = useMemo(
-    () => projects.reduce((total, project) => total + project._count.files, 0),
-    [projects],
+  const totalFiles = projects.reduce(
+    (total, project) => total + project._count.files,
+    0,
   );
 
-  const totalSnapshots = useMemo(
-    () =>
-      projects.reduce((total, project) => total + project._count.snapshots, 0),
-    [projects],
+  const totalSnapshots = projects.reduce(
+    (total, project) => total + project._count.snapshots,
+    0,
   );
 
   async function handleCreateProject(event: FormEvent<HTMLFormElement>) {
@@ -155,7 +126,6 @@ export default function DashboardPage() {
       setProjectName("");
       setDescription("");
       setShowCreateForm(false);
-
       await loadProjects();
     } catch (err) {
       setError(
@@ -168,318 +138,311 @@ export default function DashboardPage() {
     }
   }
 
-  async function handleLogout() {
-    setIsLoggingOut(true);
-
-    try {
-      await logout();
-      router.replace("/");
-    } catch {
-      setError("Unable to log out. Please try again.");
-      setIsLoggingOut(false);
-    }
-  }
 
   if (isAuthLoading || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted">Loading your workspace...</p>
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+          <p className="text-sm text-muted">Loading your workspace...</p>
+        </div>
       </main>
     );
   }
 
+
   return (
-    <main className="min-h-screen bg-background">
-      <header className="border-b border-border bg-surface">
-        <Container>
-          <div className="flex min-h-16 items-center justify-between gap-4">
-            <Link href="/" className="text-xl font-bold tracking-tight">
-              CodeSage <span className="text-primary">AI</span>
-            </Link>
+    <AppShell
+      title="Developer Workspace"
+      subtitle="Your AI-powered development hub"
+      projectCount={projects.length}
+      actions={
+        <Button
+          size="sm"
+          onClick={() => {
+            setError("");
+            setShowCreateForm((current) => !current);
+          }}
+        >
+          <span className="mr-1">+</span>
+          <span className="hidden sm:inline">New Project</span>
+          <span className="sm:hidden">Create</span>
+        </Button>
+      }
+    >
+            {/* WELCOME */}
+            <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-9">
+              <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-primary/10 blur-[90px]" />
+              <div className="pointer-events-none absolute -bottom-36 right-1/3 h-64 w-64 rounded-full bg-violet-500/10 blur-[90px]" />
 
-            <div className="flex items-center gap-3">
-              <span className="hidden max-w-56 truncate text-sm text-muted sm:block">
-                {user.email}
-              </span>
+              <div className="relative flex flex-col justify-between gap-7 md:flex-row md:items-center">
+                <div className="max-w-2xl">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    Your workspace is ready
+                  </div>
 
-              <ThemeToggle />
+                  <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[42px]">
+                    Welcome back,
+                    <br />
+                    <span className="text-gradient">
+                      {user.email.split("@")[0]}
+                    </span>
+                  </h1>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-              >
-                {isLoggingOut ? "Signing out..." : "Sign out"}
-              </Button>
-            </div>
-          </div>
-        </Container>
-      </header>
-
-      <Container>
-        <section className="py-10 sm:py-14">
-          {/* Dashboard heading */}
-          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-            <div>
-              <Badge variant="primary">Developer workspace</Badge>
-
-              <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-                Your Projects
-              </h1>
-
-              <p className="mt-2 text-sm text-muted sm:text-base">
-                Manage your codebases and get ready for AI-powered code reviews.
-              </p>
-            </div>
-
-            <Button
-              onClick={() => {
-                setError("");
-                setShowCreateForm((current) => !current);
-              }}
-            >
-              {showCreateForm ? "Close" : "+ New Project"}
-            </Button>
-          </div>
-
-          {/* Error message */}
-          {error && (
-            <div
-              role="alert"
-              className="mt-6 flex items-center justify-between gap-4 rounded-lg border border-danger/30 bg-danger/10 p-4 text-sm text-danger"
-            >
-              <span>{error}</span>
-
-              <button
-                type="button"
-                onClick={() => setError("")}
-                className="shrink-0 font-medium hover:opacity-70"
-                aria-label="Dismiss error"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {/* Dashboard statistics */}
-          <div className="mt-8 grid gap-4 sm:grid-cols-3">
-            <Card>
-              <p className="text-sm text-muted">Total Projects</p>
-              <p className="mt-2 text-3xl font-bold">
-                {isLoading ? "—" : projects.length}
-              </p>
-              <p className="mt-1 text-xs text-muted">Your codebases</p>
-            </Card>
-
-            <Card>
-              <p className="text-sm text-muted">Total Files</p>
-              <p className="mt-2 text-3xl font-bold">
-                {isLoading ? "—" : totalFiles}
-              </p>
-              <p className="mt-1 text-xs text-muted">Across all projects</p>
-            </Card>
-
-            <Card>
-              <p className="text-sm text-muted">Total Snapshots</p>
-              <p className="mt-2 text-3xl font-bold">
-                {isLoading ? "—" : totalSnapshots}
-              </p>
-              <p className="mt-1 text-xs text-muted">Saved project snapshots</p>
-            </Card>
-          </div>
-
-          {/* Create project form */}
-          {showCreateForm && (
-            <Card className="mt-8" padding="lg">
-              <h2 className="text-lg font-semibold">Create a new project</h2>
-
-              <p className="mt-1 text-sm text-muted">
-                Give your codebase a name and an optional description.
-              </p>
-
-              <form onSubmit={handleCreateProject} className="mt-5 space-y-4">
-                <Input
-                  label="Project name"
-                  placeholder="e.g. My Next.js App"
-                  value={projectName}
-                  onChange={(event) => setProjectName(event.target.value)}
-                  maxLength={120}
-                  required
-                  autoFocus
-                />
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="project-description"
-                    className="block text-sm font-medium"
-                  >
-                    Description
-                  </label>
-
-                  <textarea
-                    id="project-description"
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    placeholder="What is this project about? (Optional)"
-                    maxLength={500}
-                    rows={3}
-                    className="w-full resize-y rounded-lg border border-border bg-surface-elevated px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
+                  <p className="mt-4 max-w-lg text-sm leading-7 text-muted sm:text-base">
+                    Build smarter, understand your code better, and discover
+                    issues before they become problems.
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
-                  <Button type="submit" disabled={isCreating}>
-                    {isCreating ? "Creating..." : "Create Project"}
+                <div className="relative flex shrink-0 flex-col gap-3 sm:flex-row md:flex-col">
+                  <Button size="lg" onClick={() => setShowCreateForm(true)}>
+                    <Icon name="plus" size={18} />
+                    Create project
                   </Button>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setShowCreateForm(false)}
-                    disabled={isCreating}
+                  <Link
+                    href="/projects"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-5 text-sm font-medium transition-colors hover:bg-surface-elevated"
                   >
-                    Cancel
-                  </Button>
+                    View projects <Icon name="arrow" size={16} />
+                  </Link>
                 </div>
-              </form>
-            </Card>
-          )}
-
-          {/* Projects heading and controls */}
-          <div className="mt-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-lg font-semibold">All Projects</h2>
-
-              <p className="mt-1 text-sm text-muted">
-                {isLoading
-                  ? "Loading projects..."
-                  : `${filteredProjects.length} of ${projects.length} ${
-                      projects.length === 1 ? "project" : "projects"
-                    }`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="w-full sm:w-64">
-                <Input
-                  label="Search projects"
-                  placeholder="Search by name or description..."
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                />
               </div>
+            </section>
 
-              <div className="min-w-44 space-y-1.5">
-                <label
-                  htmlFor="project-sort"
-                  className="block text-sm font-medium"
-                >
-                  Sort by
-                </label>
-
-                <select
-                  id="project-sort"
-                  value={sortBy}
-                  onChange={(event) =>
-                    setSortBy(event.target.value as ProjectSortOption)
-                  }
-                  className="h-10 w-full rounded-lg border border-border bg-surface-elevated px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15"
-                >
-                  <option value="updated">Recently updated</option>
-                  <option value="created">Recently created</option>
-                  <option value="name">Name (A–Z)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Project listing */}
-          {isLoading ? (
-            <div className="py-16 text-center">
-              <p className="text-sm text-muted">Loading your projects...</p>
-            </div>
-          ) : projects.length === 0 ? (
-            <Card className="mt-5 px-6 py-16 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-2xl text-primary">
-                {"</>"}
-              </div>
-
-              <h3 className="mt-5 text-lg font-semibold">No projects yet</h3>
-
-              <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-                Create your first project to start organizing your code and
-                preparing it for AI-powered analysis.
-              </p>
-
-              <Button className="mt-6" onClick={() => setShowCreateForm(true)}>
-                Create your first project
-              </Button>
-            </Card>
-          ) : filteredProjects.length === 0 ? (
-            <Card className="mt-5 px-6 py-12 text-center">
-              <h3 className="text-lg font-semibold">No matching projects</h3>
-
-              <p className="mt-2 text-sm text-muted">
-                Try a different search term.
-              </p>
-
-              <Button
-                variant="outline"
-                className="mt-5"
-                onClick={() => setSearchQuery("")}
+            {/* ERROR */}
+            {error && (
+              <div
+                role="alert"
+                className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-danger/30 bg-danger/10 p-4 text-sm text-danger"
               >
-                Clear search
-              </Button>
-            </Card>
-          ) : (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredProjects.map((project) => (
-                <Card
-                  key={project.id}
-                  className="flex min-w-0 flex-col transition-colors hover:border-primary/40"
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => setError("")}
+                  aria-label="Dismiss error"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 font-mono text-lg text-primary">
-                      {"</>"}
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* ANALYTICS */}
+            <DashboardStats
+              totalProjects={projects.length}
+              totalFiles={totalFiles}
+              totalSnapshots={totalSnapshots}
+              isLoading={isLoading}
+            />
+
+            {/* CREATE PROJECT */}
+            {showCreateForm && (
+              <section className="mt-8 rounded-2xl border border-primary/30 bg-surface p-6 shadow-lg shadow-primary/5 sm:p-8">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 text-primary">
+                      <Icon name="plus" size={19} />
+                      <span className="text-xs font-semibold uppercase tracking-wider">
+                        New workspace
+                      </span>
                     </div>
 
-                    <Badge variant="success">Active</Badge>
+                    <h2 className="mt-3 text-xl font-bold">Create a project</h2>
+
+                    <p className="mt-1 text-sm text-muted">
+                      Organize your codebase and start AI-powered reviews.
+                    </p>
                   </div>
 
-                  <h3 className="mt-5 truncate text-lg font-semibold">
-                    {project.name}
-                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateForm(false)}
+                    disabled={isCreating}
+                    className="rounded-lg p-2 text-muted hover:bg-surface-elevated hover:text-foreground"
+                    aria-label="Close form"
+                  >
+                    ✕
+                  </button>
+                </div>
 
-                  <p className="mt-2 line-clamp-2 min-h-10 text-sm text-muted">
-                    {project.description || "No description provided."}
-                  </p>
+                <form onSubmit={handleCreateProject} className="mt-6 space-y-5">
+                  <Input
+                    label="Project name"
+                    placeholder="e.g. My Next.js Application"
+                    value={projectName}
+                    onChange={(event) => setProjectName(event.target.value)}
+                    maxLength={120}
+                    required
+                    autoFocus
+                  />
 
-                  <div className="mt-5 flex items-center gap-4 border-t border-border pt-4 text-xs text-muted">
-                    <span>{project._count.files} files</span>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="project-description"
+                      className="block text-sm font-medium"
+                    >
+                      Description
+                    </label>
 
-                    <span>{project._count.snapshots} snapshots</span>
+                    <textarea
+                      id="project-description"
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      placeholder="Describe what your project does..."
+                      maxLength={500}
+                      rows={3}
+                      className="w-full resize-y rounded-xl border border-border bg-surface-elevated px-4 py-3 text-sm text-foreground outline-none transition-all placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs text-muted">
-                      Updated {new Date(project.updatedAt).toLocaleDateString()}
-                    </span>
+                  <div className="flex flex-wrap gap-3">
+                    <Button type="submit" disabled={isCreating}>
+                      {isCreating ? "Creating project..." : "Create project"}
+                    </Button>
 
                     <Button
-                      size="sm"
+                      type="button"
                       variant="outline"
-                      onClick={() => router.push(`/projects/${project.id}`)}
+                      onClick={() => setShowCreateForm(false)}
+                      disabled={isCreating}
                     >
-                      Open Project
+                      Cancel
                     </Button>
                   </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </section>
-      </Container>
-    </main>
+                </form>
+              </section>
+            )}
+
+            {/* PROJECTS */}
+            <section id="projects" className="mt-11 scroll-mt-28">
+              <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-xl font-bold tracking-tight">
+                      Your projects
+                    </h2>
+
+                    <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      {projects.length}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-sm text-muted">
+                    Manage and explore your codebases.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="relative flex-1 sm:w-72">
+                    <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+                      <Icon name="search" size={17} />
+                    </div>
+
+                    <input
+                      aria-label="Search projects"
+                      placeholder="Search your projects..."
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      className="h-11 w-full rounded-xl border border-border bg-surface pl-10 pr-4 text-sm outline-none transition-all placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Sort projects"
+                    value={sortBy}
+                    onChange={(event) =>
+                      setSortBy(event.target.value as ProjectSortOption)
+                    }
+                    className="h-11 rounded-xl border border-border bg-surface px-4 text-sm outline-none focus:border-primary"
+                  >
+                    <option value="updated">Recently updated</option>
+                    <option value="created">Recently created</option>
+                    <option value="name">Name (A–Z)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* LOADING */}
+              {isLoading ? (
+                <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="h-56 animate-pulse rounded-2xl border border-border bg-surface"
+                    />
+                  ))}
+                </div>
+              ) : projects.length === 0 ? (
+                <div className="mt-6 rounded-3xl border border-dashed border-border bg-surface px-6 py-16 text-center">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Icon name="code" size={30} />
+                  </div>
+
+                  <h3 className="mt-6 text-xl font-bold">
+                    Your workspace starts here
+                  </h3>
+
+                  <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted">
+                    Create your first project to organize your code and unlock
+                    AI-powered code analysis.
+                  </p>
+
+                  <Button
+                    className="mt-7"
+                    onClick={() => setShowCreateForm(true)}
+                  >
+                    <Icon name="plus" size={17} />
+                    Create your first project
+                  </Button>
+                </div>
+              ) : filteredProjects.length === 0 ? (
+                <div className="mt-6 rounded-2xl border border-border bg-surface px-6 py-14 text-center">
+                  <Icon name="search" size={28} />
+                  <h3 className="mt-4 text-lg font-semibold">
+                    No matching projects
+                  </h3>
+                  <p className="mt-2 text-sm text-muted">
+                    Try another search term.
+                  </p>
+                  <Button
+                    variant="outline"
+                    className="mt-5"
+                    onClick={() => setSearchQuery("")}
+                  >
+                    Clear search
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {filteredProjects.map((project) => (
+                    <ProjectCard key={project.id} project={project} />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* FOOTER */}
+            <footer className="mt-16 flex flex-col justify-between gap-3 border-t border-border py-6 text-xs text-muted sm:flex-row sm:items-center">
+              <p>
+                © {new Date().getFullYear()} CodeSage AI. Built for developers.
+              </p>
+
+              <p className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                Workspace connected
+              </p>
+            </footer>
+    </AppShell>
+  );
+}
+
+function BadgeLabel() {
+  return (
+    <span className="hidden items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium text-muted sm:inline-flex">
+      <span className="h-1.5 w-1.5 rounded-full bg-success" />
+      Live workspace data
+    </span>
   );
 }

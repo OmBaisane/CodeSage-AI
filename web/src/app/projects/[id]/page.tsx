@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { useTheme } from "next-themes";
 
 import { ApiError } from "@/lib/api";
+import { detectLanguage } from "@/lib/language";
 import {
   createProjectReview,
   deleteProject,
@@ -24,18 +27,28 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { useReviewPolling } from "@/hooks/use-review-polling";
 
-import { Container } from "@/components/layout/container";
+import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ThemeToggle } from "@/components/theme-toggle";
+
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { ReviewHistory } from "@/components/reviews/review-history";
+
+const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex min-h-137.5 items-center justify-center bg-surface text-sm text-muted">
+      Loading code editor...
+    </div>
+  ),
+});
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
   const projectId = params.id;
   const router = useRouter();
+  const { resolvedTheme } = useTheme();
 
   const { user, isLoading: isAuthLoading } = useAuth();
   const { reviewJob, startPolling } = useReviewPolling(projectId);
@@ -45,6 +58,8 @@ export default function ProjectWorkspacePage() {
   const [selectedFile, setSelectedFile] = useState<ProjectFileContent | null>(
     null,
   );
+  const [openTabs, setOpenTabs] = useState<ProjectFileContent[]>([]);
+  const [fileDrafts, setFileDrafts] = useState<Record<string, string>>({});
 
   const [content, setContent] = useState("");
   const [newPath, setNewPath] = useState("");
@@ -200,7 +215,7 @@ export default function ProjectWorkspacePage() {
 
     try {
       await deleteProject(projectId);
-      router.push("/dashboard");
+      router.push("/projects");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Unable to delete project.",
@@ -213,16 +228,34 @@ export default function ProjectWorkspacePage() {
   // FILE OPERATIONS
   // ==========================================
 
-  async function handleSelectFile(file: ProjectFile) {
+  async function handleSelectFile(file: Pick<ProjectFile, "id" | "path">) {
+    if (selectedFile?.id === file.id) return;
+
     setError("");
     setMessage("");
 
+    if (selectedFile && isFileDirty) {
+      setFileDrafts((current) => ({
+        ...current,
+        [selectedFile.id]: content,
+      }));
+    }
+
     try {
-      const result = await getProjectFile(projectId, file.id);
+      const existingTab = openTabs.find((tab) => tab.id === file.id);
+      const result = existingTab ?? (await getProjectFile(projectId, file.id));
+      const draft = fileDrafts[file.id];
+      const nextContent = draft ?? result.content;
+
+      setOpenTabs((current) =>
+        current.some((tab) => tab.id === result.id)
+          ? current
+          : [...current, result],
+      );
 
       setSelectedFile(result);
-      setContent(result.content);
-      setIsEditingFile(false);
+      setContent(nextContent);
+      setIsEditingFile(draft !== undefined && draft !== result.content);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to open file.");
     }
@@ -246,6 +279,14 @@ export default function ProjectWorkspacePage() {
       const updated = await getProjectFile(projectId, selectedFile.id);
 
       setSelectedFile(updated);
+      setOpenTabs((current) =>
+        current.map((tab) => (tab.id === updated.id ? updated : tab)),
+      );
+      setFileDrafts((current) => {
+        const next = { ...current };
+        delete next[updated.id];
+        return next;
+      });
       setContent(updated.content);
       setIsEditingFile(false);
 
@@ -257,6 +298,46 @@ export default function ProjectWorkspacePage() {
     }
   }
 
+  function handleCloseTab(file: ProjectFileContent) {
+    const isActive = selectedFile?.id === file.id;
+    const hasDraft = fileDrafts[file.id] !== undefined;
+    const isDirty = isActive
+      ? isFileDirty
+      : hasDraft && fileDrafts[file.id] !== file.content;
+
+    if (
+      isDirty &&
+      !window.confirm(`Discard unsaved changes in ${file.path}?`)
+    ) {
+      return;
+    }
+
+    const currentIndex = openTabs.findIndex((tab) => tab.id === file.id);
+    const remainingTabs = openTabs.filter((tab) => tab.id !== file.id);
+
+    setOpenTabs(remainingTabs);
+    setFileDrafts((current) => {
+      const next = { ...current };
+      delete next[file.id];
+      return next;
+    });
+
+    if (isActive) {
+      const nextTab =
+        remainingTabs[Math.min(currentIndex, remainingTabs.length - 1)];
+
+      if (nextTab) {
+        const draft = fileDrafts[nextTab.id];
+        setSelectedFile(nextTab);
+        setContent(draft ?? nextTab.content);
+        setIsEditingFile(draft !== undefined && draft !== nextTab.content);
+      } else {
+        setSelectedFile(null);
+        setContent("");
+        setIsEditingFile(false);
+      }
+    }
+  }
   async function handlePasteCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -272,8 +353,6 @@ export default function ProjectWorkspacePage() {
       setNewPath("");
       setNewContent("");
       setShowPasteForm(false);
-      setSelectedFile(null);
-      setContent("");
 
       await loadWorkspace();
 
@@ -313,9 +392,28 @@ export default function ProjectWorkspacePage() {
     try {
       await deleteProjectFile(projectId, file.id);
 
+      const currentIndex = openTabs.findIndex((tab) => tab.id === file.id);
+      const remainingTabs = openTabs.filter((tab) => tab.id !== file.id);
+
+      setOpenTabs(remainingTabs);
+      setFileDrafts((current) => {
+        const next = { ...current };
+        delete next[file.id];
+        return next;
+      });
+
       if (selectedFile?.id === file.id) {
-        setSelectedFile(null);
-        setContent("");
+        const nextTab =
+          remainingTabs[Math.min(currentIndex, remainingTabs.length - 1)];
+
+        setSelectedFile(nextTab ?? null);
+        setContent(nextTab ? (fileDrafts[nextTab.id] ?? nextTab.content) : "");
+        setIsEditingFile(
+          nextTab
+            ? fileDrafts[nextTab.id] !== undefined &&
+                fileDrafts[nextTab.id] !== nextTab.content
+            : false,
+        );
       }
 
       await loadWorkspace();
@@ -349,6 +447,15 @@ export default function ProjectWorkspacePage() {
     editName !== (project?.name ?? "") ||
     editDescription !== (project?.description ?? "");
 
+  const detectedLanguage = selectedFile
+    ? detectLanguage(selectedFile.path)
+    : "plaintext";
+
+  const editorLanguage =
+    detectedLanguage !== "plaintext"
+      ? detectedLanguage
+      : selectedFile?.language || "plaintext";
+
   const isFileDirty = selectedFile !== null && content !== selectedFile.content;
 
   // ==========================================
@@ -356,38 +463,13 @@ export default function ProjectWorkspacePage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-background">
-      {/* HEADER */}
-
-      <header className="border-b border-border bg-surface">
-        <Container>
-          <div className="flex min-h-16 items-center justify-between gap-4">
-            <Link
-              href="/dashboard"
-              className="text-xl font-bold tracking-tight"
-            >
-              CodeSage <span className="text-primary">AI</span>
-            </Link>
-
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => router.push("/dashboard")}
-              >
-                Dashboard
-              </Button>
-            </div>
-          </div>
-        </Container>
-      </header>
-
-      <Container>
+    <AppShell
+      title={project?.name ?? "Project"}
+      subtitle="Project workspace"
+    >
         <section className="py-8">
           <Link
-            href="/dashboard"
+            href="/projects"
             className="text-sm text-muted hover:text-primary"
           >
             ← Back to projects
@@ -650,6 +732,60 @@ export default function ProjectWorkspacePage() {
             <Card padding="none" className="min-w-0 max-w-full overflow-hidden">
               {selectedFile ? (
                 <>
+                  {openTabs.length > 0 && (
+                    <div className="flex min-w-0 overflow-x-auto border-b border-border bg-surface-muted/50">
+                      {openTabs.map((tab) => {
+                        const active = selectedFile?.id === tab.id;
+                        const dirty = active
+                          ? isFileDirty
+                          : fileDrafts[tab.id] !== undefined &&
+                            fileDrafts[tab.id] !== tab.content;
+
+                        return (
+                          <div
+                            key={tab.id}
+                            className={`group flex shrink-0 items-center gap-2 border-r border-border px-3 py-2 text-xs ${
+                              active
+                                ? "border-b-2 border-b-primary bg-surface font-semibold text-foreground"
+                                : "text-muted hover:bg-surface hover:text-foreground"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSelectFile({
+                                  id: tab.id,
+                                  path: tab.path,
+                                })
+                              }
+                              className="flex max-w-48 items-center gap-2 truncate"
+                              title={tab.path}
+                            >
+                              <span className="truncate">
+                                {tab.path.split("/").pop()}
+                              </span>
+                              {dirty && (
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full bg-primary"
+                                  title="Unsaved changes"
+                                />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleCloseTab(tab)}
+                              className="rounded px-1 text-muted hover:bg-surface-muted hover:text-foreground"
+                              title={`Close ${tab.path}`}
+                              aria-label={`Close ${tab.path}`}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
                     <div className="min-w-0">
                       <h2 className="truncate text-sm font-semibold">
@@ -658,7 +794,7 @@ export default function ProjectWorkspacePage() {
 
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted">
-                          {selectedFile.language}
+                          {editorLanguage}
                         </span>
 
                         <Badge variant={isEditingFile ? "primary" : "default"}>
@@ -679,6 +815,11 @@ export default function ProjectWorkspacePage() {
                             variant="outline"
                             onClick={() => {
                               setContent(selectedFile.content);
+                              setFileDrafts((current) => {
+                                const next = { ...current };
+                                delete next[selectedFile.id];
+                                return next;
+                              });
                               setIsEditingFile(false);
                               setError("");
                               setMessage("");
@@ -711,19 +852,116 @@ export default function ProjectWorkspacePage() {
                     </div>
                   </div>
 
-                  {isEditingFile ? (
-                    <textarea
-                      value={content}
-                      onChange={(event) => setContent(event.target.value)}
-                      spellCheck={false}
-                      autoFocus
-                      className="min-h-137.5 w-full resize-y bg-surface p-4 font-mono text-sm leading-6 text-foreground outline-none"
-                    />
-                  ) : (
-                    <pre className="min-h-137.5 max-w-full overflow-auto whitespace-pre-wrap wrap-break-words bg-surface p-4 font-mono text-sm leading-6 text-foreground">
-                      {selectedFile.content}
-                    </pre>
-                  )}
+                  <MonacoEditor
+                    height="550px"
+                    language={editorLanguage}
+                    theme={
+                      resolvedTheme === "light"
+                        ? "codesage-light"
+                        : "codesage-dark"
+                    }
+                    beforeMount={(monaco) => {
+                      monaco.editor.defineTheme("codesage-dark", {
+                        base: "vs-dark",
+                        inherit: true,
+                        rules: [
+                          {
+                            token: "comment",
+                            foreground: "9298AE",
+                            fontStyle: "italic",
+                          },
+                          { token: "keyword", foreground: "B4A5FF" },
+                          { token: "string", foreground: "75D6A5" },
+                          { token: "number", foreground: "F0B879" },
+                          { token: "function", foreground: "79B8FF" },
+                          { token: "type", foreground: "67D5E8" },
+                        ],
+                        colors: {
+                          "editor.background": "#090A10",
+                          "editor.foreground": "#F1F1F7",
+                          "editorLineNumber.foreground": "#555B72",
+                          "editorLineNumber.activeForeground": "#9288FF",
+                          "editor.lineHighlightBackground": "#151824",
+                          "editor.selectionBackground": "#38316B",
+                          "editor.inactiveSelectionBackground": "#27233F",
+                          "editorCursor.foreground": "#9288FF",
+                          "editorIndentGuide.background": "#272B3B",
+                          "editorIndentGuide.activeBackground": "#635BDB",
+                          "editorWidget.background": "#151824",
+                          "editorWidget.border": "#272B3B",
+                          "editorGutter.background": "#090A10",
+                          "minimap.background": "#090A10",
+                          "scrollbarSlider.background": "#383E5355",
+                          "scrollbarSlider.hoverBackground": "#635BDB66",
+                          "scrollbarSlider.activeBackground": "#9288FF88",
+                        },
+                      });
+
+                      monaco.editor.defineTheme("codesage-light", {
+                        base: "vs",
+                        inherit: true,
+                        rules: [
+                          {
+                            token: "comment",
+                            foreground: "85899A",
+                            fontStyle: "italic",
+                          },
+                          { token: "keyword", foreground: "635BDB" },
+                          { token: "string", foreground: "16845B" },
+                          { token: "number", foreground: "B56A16" },
+                          { token: "function", foreground: "2867C7" },
+                          { token: "type", foreground: "087F91" },
+                        ],
+                        colors: {
+                          "editor.background": "#F7F8FC",
+                          "editor.foreground": "#171827",
+                          "editorLineNumber.foreground": "#A0A4B5",
+                          "editorLineNumber.activeForeground": "#635BDB",
+                          "editor.lineHighlightBackground": "#EEEDFF",
+                          "editor.selectionBackground": "#DCD9FF",
+                          "editor.inactiveSelectionBackground": "#E8E7F5",
+                          "editorCursor.foreground": "#635BDB",
+                          "editorIndentGuide.background": "#E5E7F0",
+                          "editorIndentGuide.activeBackground": "#635BDB",
+                          "editorWidget.background": "#FFFFFF",
+                          "editorWidget.border": "#E5E7F0",
+                          "editorGutter.background": "#F7F8FC",
+                          "minimap.background": "#F7F8FC",
+                          "scrollbarSlider.background": "#A0A4B555",
+                          "scrollbarSlider.hoverBackground": "#635BDB55",
+                          "scrollbarSlider.activeBackground": "#635BDB88",
+                        },
+                      });
+                    }}
+                    value={isEditingFile ? content : selectedFile.content}
+                    onChange={(value) => {
+                      if (isEditingFile && selectedFile) {
+                        const nextContent = value ?? "";
+                        setContent(nextContent);
+                        setFileDrafts((current) => ({
+                          ...current,
+                          [selectedFile.id]: nextContent,
+                        }));
+                      }
+                    }}
+                    options={{
+                      readOnly: !isEditingFile,
+                      minimap: { enabled: true },
+                      lineNumbers: "on",
+                      fontSize: 14,
+                      lineHeight: 22,
+                      tabSize: 2,
+                      wordWrap: "on",
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      padding: { top: 16, bottom: 16 },
+                      renderLineHighlight: "all",
+                      scrollbar: {
+                        verticalScrollbarSize: 10,
+                        horizontalScrollbarSize: 10,
+                      },
+                    }}
+                  />
                 </>
               ) : (
                 <div className="flex min-h-137.5 items-center justify-center p-8 text-center">
@@ -743,7 +981,6 @@ export default function ProjectWorkspacePage() {
             </Card>
           </div>
         </section>
-      </Container>
-    </main>
+          </AppShell>
   );
 }
