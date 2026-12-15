@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import {
   createProject as createProjectRequest,
@@ -33,6 +34,7 @@ function formatDate(value: string) {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
 
   const [projects, setProjects] = useState<Project[]>([]);
@@ -45,6 +47,11 @@ export default function DashboardPage() {
   const [sortBy, setSortBy] = useState<ProjectSortOption>("updated");
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.replace("/login");
+    }
+  }, [isAuthLoading, user, router]);
   const loadProjects = useCallback(async () => {
     try {
       const result = await listProjects();

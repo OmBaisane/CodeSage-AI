@@ -2,7 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  AlertCircle,
+} from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { login } from "@/lib/auth";
 import { useAuth } from "@/components/auth-provider";
@@ -16,6 +22,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -25,9 +32,16 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({ email: email.trim(), password });
+      const authenticatedUser = await login({
+        email: email.trim(),
+        password,
+      });
+
       await refreshUser();
-      router.replace("/dashboard");
+
+      router.replace(
+        authenticatedUser.role === "ADMIN" ? "/admin" : "/dashboard",
+      );
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -42,18 +56,19 @@ export default function LoginPage() {
   return (
     <AuthLayout
       title="Welcome back"
-      description="Sign in to continue to your CodeSage AI workspace."
-      footerText="Don't have an account?"
-      footerLinkText="Create account"
+      description="Sign in to continue building better software with CodeSage AI."
+      footerText="New to CodeSage AI?"
+      footerLinkText="Create your account"
       footerHref="/register"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger"
+            className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-sm text-danger"
           >
-            {error}
+            <AlertCircle size={18} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -69,35 +84,57 @@ export default function LoginPage() {
         />
 
         <div className="space-y-2">
-          <Input
-            label="Password"
-            type="password"
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            maxLength={128}
-            required
-          />
+          <label
+            htmlFor="login-password"
+            className="block text-sm font-medium text-foreground"
+          >
+            Password
+          </label>
 
-          <div className="flex justify-end">
-            <Link
-              href="/forgot-password"
-              className="text-xs font-medium text-primary hover:underline"
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              maxLength={128}
+              className="pr-12"
+              required
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword((current) => !current)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
             >
-              Forgot password?
-            </Link>
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
           </div>
         </div>
 
         <Button
           type="submit"
           size="lg"
-          className="w-full"
+          className="group w-full"
           disabled={isSubmitting || !email.trim() || !password}
         >
-          {isSubmitting ? "Signing in..." : "Sign in"}
+          {isSubmitting ? "Signing in..." : "Sign in to CodeSage AI"}
+          {!isSubmitting && (
+            <ArrowRight
+              size={18}
+              className="transition-transform group-hover:translate-x-1"
+            />
+          )}
         </Button>
+
+        <div className="flex items-center justify-center gap-2 pt-1 text-xs text-muted">
+          <ShieldCheck size={15} className="text-primary" />
+          Secure authentication
+        </div>
       </form>
     </AuthLayout>
   );
