@@ -196,7 +196,7 @@ export default function RegisterPage() {
         </Button>
 
         <p className="text-center text-xs leading-5 text-muted">
-          By creating an account, you can start exploring CodeSage AI's
+          By creating an account, you can start exploring CodeSage AI&apos;s
           developer workspace.
         </p>
       </form>
