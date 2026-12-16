@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAccessibleDialog } from "@/hooks/use-accessible-dialog";
 import { apiRequest, ApiError } from "@/lib/api";
 
 interface AuditLog {
@@ -52,6 +53,9 @@ export default function AdminAuditLogsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+  const auditDialogRef = useAccessibleDialog(selectedLog !== null, () =>
+    setSelectedLog(null),
+  );
 
   const loadLogs = useCallback(async () => {
     setIsLoading(true);
@@ -158,6 +162,7 @@ export default function AdminAuditLogsPage() {
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <select
+          aria-label="Filter audit logs by action"
           value={action}
           onChange={(event) => {
             setAction(event.target.value);
@@ -226,11 +231,21 @@ export default function AdminAuditLogsPage() {
             <table className="w-full min-w-212.5 text-left text-sm">
               <thead className="border-b border-border bg-muted/5 text-xs text-muted">
                 <tr>
-                  <th className="px-5 py-4">Action</th>
-                  <th className="px-5 py-4">Administrator</th>
-                  <th className="px-5 py-4">Target user</th>
-                  <th className="px-5 py-4">Date</th>
-                  <th className="px-5 py-4 text-right">Details</th>
+                  <th scope="col" className="px-5 py-4">
+                    Action
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Administrator
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Target user
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Date
+                  </th>
+                  <th scope="col" className="px-5 py-4 text-right">
+                    Details
+                  </th>
                 </tr>
               </thead>
 
@@ -313,6 +328,8 @@ export default function AdminAuditLogsPage() {
             aria-modal="true"
             aria-labelledby="audit-details-title"
             className="my-auto max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl"
+            tabIndex={-1}
+            ref={auditDialogRef}
           >
             <div className="flex items-center justify-between gap-4">
               <h3 id="audit-details-title" className="text-lg font-bold">

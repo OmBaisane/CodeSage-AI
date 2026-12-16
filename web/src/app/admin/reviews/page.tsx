@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAccessibleDialog } from "@/hooks/use-accessible-dialog";
 import { apiRequest, ApiError } from "@/lib/api";
 
 type JobStatus = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
@@ -87,6 +88,9 @@ export default function AdminReviewsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedJob, setSelectedJob] = useState<ReviewJob | null>(null);
+  const reviewDialogRef = useAccessibleDialog(selectedJob !== null, () =>
+    setSelectedJob(null),
+  );
 
   const loadJobs = useCallback(async () => {
     setIsLoading(true);
@@ -254,12 +258,24 @@ export default function AdminReviewsPage() {
             <table className="w-full min-w-237.5 text-left text-sm">
               <thead className="border-b border-border bg-muted/5 text-xs text-muted">
                 <tr>
-                  <th className="px-5 py-4">Project / Owner</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Attempts</th>
-                  <th className="px-5 py-4">Files</th>
-                  <th className="px-5 py-4">Created</th>
-                  <th className="px-5 py-4 text-right">Details</th>
+                  <th scope="col" className="px-5 py-4">
+                    Project / Owner
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Attempts
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Files
+                  </th>
+                  <th scope="col" className="px-5 py-4">
+                    Created
+                  </th>
+                  <th scope="col" className="px-5 py-4 text-right">
+                    Details
+                  </th>
                 </tr>
               </thead>
 
@@ -353,6 +369,8 @@ export default function AdminReviewsPage() {
             aria-modal="true"
             aria-labelledby="job-details-title"
             className="my-auto max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl"
+            tabIndex={-1}
+            ref={reviewDialogRef}
           >
             <div className="flex items-center justify-between gap-4">
               <h3 id="job-details-title" className="text-lg font-bold">

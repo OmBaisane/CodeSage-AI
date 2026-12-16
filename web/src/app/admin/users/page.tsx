@@ -197,6 +197,7 @@ export default function AdminUsersPage() {
         className="mt-8 flex flex-col gap-3 sm:flex-row"
       >
         <input
+          aria-label="Search users by email"
           type="search"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
@@ -282,12 +283,25 @@ export default function AdminUsersPage() {
             <table className="w-full min-w-212.5 text-left text-sm">
               <thead className="border-b border-border bg-muted/5 text-xs text-muted">
                 <tr>
-                  <th className="px-5 py-4 font-semibold">User</th>
-                  <th className="px-5 py-4 font-semibold">Role</th>
-                  <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="px-5 py-4 font-semibold">Projects</th>
-                  <th className="px-5 py-4 font-semibold">Registered</th>
-                  <th className="px-5 py-4 text-right font-semibold">
+                  <th scope="col" className="px-5 py-4 font-semibold">
+                    User
+                  </th>
+                  <th scope="col" className="px-5 py-4 font-semibold">
+                    Role
+                  </th>
+                  <th scope="col" className="px-5 py-4 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-4 font-semibold">
+                    Projects
+                  </th>
+                  <th scope="col" className="px-5 py-4 font-semibold">
+                    Registered
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-5 py-4 text-right font-semibold"
+                  >
                     Actions
                   </th>
                 </tr>
