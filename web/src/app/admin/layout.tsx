@@ -1,34 +1,18 @@
-"use client";
+import type { Metadata } from "next";
+import AdminClientLayout from "./admin-client-layout";
 
-import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/components/auth-provider";
-import { AdminShell } from "@/components/admin/admin-shell";
+export const metadata: Metadata = {
+  title: "Admin",
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
-  const { user, isLoading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isLoading) return;
-
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-
-    if (user.role !== "ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [user, isLoading, router]);
-
-  if (isLoading || !user || user.role !== "ADMIN") {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background">
-        <p className="text-sm text-muted">Verifying administrator access...</p>
-      </main>
-    );
-  }
-
-  return <AdminShell email={user.email}>{children}</AdminShell>;
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <AdminClientLayout>{children}</AdminClientLayout>;
 }
