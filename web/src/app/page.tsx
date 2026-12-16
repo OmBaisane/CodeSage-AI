@@ -65,7 +65,10 @@ export default function Home() {
           </span>
         </Link>
 
-        <nav className="flex items-center gap-3 sm:gap-5">
+        <nav
+          aria-label="Main navigation"
+          className="flex items-center gap-2 sm:gap-5"
+        >
           <ThemeToggle />
           <Link
             href="/login"
@@ -75,14 +78,14 @@ export default function Home() {
           </Link>
           <Link
             href="/register"
-            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
           >
             Get started
           </Link>
         </nav>
       </header>
 
-      <section className="relative mx-auto flex w-full max-w-7xl flex-col items-center px-6 pb-24 pt-20 text-center lg:px-10 lg:pt-28">
+      <section className="relative mx-auto flex w-full max-w-7xl flex-col items-center px-5 pb-20 pt-16 text-center sm:px-6 sm:pb-24 sm:pt-20 lg:px-10 lg:pt-28">
         <div className="pointer-events-none absolute left-1/2 top-12 -z-10 size-105 -translate-x-1/2 rounded-full bg-primary/10 blur-[120px]" />
 
         <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-4 py-2 text-xs font-semibold tracking-wide text-primary">
@@ -90,7 +93,7 @@ export default function Home() {
           INTELLIGENT CODE REVIEW
         </div>
 
-        <h1 className="max-w-4xl font-heading text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+        <h1 className="max-w-4xl font-heading text-4xl font-bold leading-[1.12] tracking-tight sm:text-6xl lg:text-7xl">
           Understand.
           <br />
           Review.
@@ -152,7 +155,7 @@ export default function Home() {
             {reviewCategories.map((category) => (
               <article
                 key={category.number}
-                className="rounded-2xl border border-border bg-surface-elevated p-6 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-md"
+                className="group rounded-2xl border border-border bg-surface-elevated p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg focus-within:border-primary/50"
               >
                 <span className="font-mono text-xs font-semibold text-primary">
                   {category.number}
@@ -169,26 +172,28 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-6 py-20 text-center lg:px-10">
-        <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          Better code starts with better insights.
-        </h2>
-        <p className="mx-auto mt-5 max-w-xl leading-7 text-muted">
-          Make every review an opportunity to understand your code and improve
-          the way you build software.
-        </p>
-        <Link
-          href="/register"
-          className="mt-8 inline-flex rounded-xl bg-primary px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
-        >
-          Get started with CodeSage AI
-          <span aria-hidden="true" className="ml-2">
-            →
-          </span>
-        </Link>
+      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-10">
+        <div className="rounded-3xl border border-primary/15 bg-primary-subtle/50 px-6 py-14 sm:px-12 sm:py-16">
+          <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+            Better code starts with better insights.
+          </h2>
+          <p className="mx-auto ml-0 mt-5 max-w-xl leading-7 text-muted">
+            Make every review an opportunity to understand your code and improve
+            the way you build software.
+          </p>
+          <Link
+            href="/register"
+            className="mt-8 inline-flex rounded-xl bg-primary px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          >
+            Get started with CodeSage AI
+            <span aria-hidden="true" className="ml-2">
+              →
+            </span>
+          </Link>
+        </div>
       </section>
 
-      <footer className="border-t border-border px-6 py-8 lg:px-10">
+      <footer className="border-t border-border px-5 py-8 sm:px-6 lg:px-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-sm text-muted sm:flex-row">
           <span className="font-heading font-semibold text-foreground">
             CodeSage AI
