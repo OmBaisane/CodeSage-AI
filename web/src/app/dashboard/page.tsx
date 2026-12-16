@@ -15,11 +15,13 @@ import {
   listProjects,
   type Project,
 } from "@/lib/projects";
+import { getDashboardOverview, type DashboardOverview } from "@/lib/dashboard";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DashboardIcon as Icon } from "@/components/dashboard/dashboard-icon";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
+import { DashboardInsights } from "@/components/dashboard/dashboard-insights";
 import { ProjectCard } from "@/components/dashboard/project-card";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -39,6 +41,9 @@ export default function DashboardPage() {
   const [sortBy, setSortBy] = useState<ProjectSortOption>("updated");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [dashboardOverview, setDashboardOverview] =
+    useState<DashboardOverview | null>(null);
+  const [isDashboardLoading, setIsDashboardLoading] = useState(true);
 
   useEffect(() => {
     if (!isAuthLoading && !user) {
@@ -74,6 +79,29 @@ export default function DashboardPage() {
 
     return () => window.clearTimeout(timer);
   }, [user, isAuthLoading, loadProjects]);
+
+  const loadDashboardOverview = useCallback(async () => {
+    setIsDashboardLoading(true);
+
+    try {
+      const result = await getDashboardOverview();
+      setDashboardOverview(result);
+    } catch {
+      setDashboardOverview(null);
+    } finally {
+      setIsDashboardLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAuthLoading || !user) return;
+
+    const timer = window.setTimeout(() => {
+      void loadDashboardOverview();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [user, isAuthLoading, loadDashboardOverview]);
 
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -238,8 +266,14 @@ export default function DashboardPage() {
         totalProjects={projects.length}
         totalFiles={totalFiles}
         totalSnapshots={totalSnapshots}
-        isLoading={isLoading}
+        totalReviews={dashboardOverview?.stats.totalReviews ?? 0}
+        successfulReviews={dashboardOverview?.stats.successfulReviews ?? 0}
+        partialReviews={dashboardOverview?.stats.partialReviews ?? 0}
+        failedReviews={dashboardOverview?.stats.failedReviews ?? 0}
+        isLoading={isLoading || isDashboardLoading}
       />
+
+      {dashboardOverview && <DashboardInsights overview={dashboardOverview} />}
 
       {/* CREATE PROJECT */}
       {showCreateForm && (
