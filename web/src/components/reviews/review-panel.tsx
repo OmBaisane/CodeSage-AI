@@ -4,9 +4,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ReviewOverview } from "./results/review-overview";
-import type { FindingSeverity, ReviewJobResponse } from "@/lib/projects";
+import { FixAssistant } from "./fix-assistant";
+import type {
+  FindingSeverity,
+  ProjectFileContent,
+  ReviewJobResponse,
+} from "@/lib/projects";
 
 interface ReviewPanelProps {
+  projectId: string;
+  unsavedFilePaths: string[];
+  onFileApplied: (file: ProjectFileContent) => void;
   fileCount: number;
   reviewJob: ReviewJobResponse | null;
   isStartingReview: boolean;
@@ -47,6 +55,9 @@ function getSeverityVariant(
 }
 
 export function ReviewPanel({
+  projectId,
+  unsavedFilePaths,
+  onFileApplied,
   fileCount,
   reviewJob,
   isStartingReview,
@@ -311,6 +322,15 @@ export function ReviewPanel({
                             </p>
                           </div>
                         )}
+                        <FixAssistant
+                          projectId={projectId}
+                          reviewId={reviewJob.review!.id}
+                          findingId={finding.id}
+                          hasUnsavedChanges={unsavedFilePaths.includes(
+                            finding.filePath,
+                          )}
+                          onApplied={onFileApplied}
+                        />
                       </article>
                     ))}
                   </div>

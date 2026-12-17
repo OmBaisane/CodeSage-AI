@@ -302,3 +302,69 @@ export async function getProjectReview(
 ): Promise<ReviewDetail> {
   return apiRequest<ReviewDetail>(`/projects/${projectId}/reviews/${reviewId}`);
 }
+
+// AI FIX ASSISTANT API
+export type FixProposalStatus = "PENDING" | "APPLIED" | "REJECTED" | "STALE";
+
+export interface FixProposal {
+  id: string;
+  findingId: string;
+  filePath: string;
+  originalHash: string;
+  originalContent: string;
+  proposedContent: string;
+  explanation: string;
+  impact: string;
+  instructions: string;
+  changeSummary: string;
+  status: FixProposalStatus;
+  appliedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ApplyFixResponse {
+  message: string;
+  file: ProjectFileContent;
+}
+
+export async function getLatestFixProposal(
+  projectId: string,
+  reviewId: string,
+  findingId: string,
+): Promise<FixProposal | null> {
+  return apiRequest<FixProposal | null>(
+    `/projects/${projectId}/reviews/${reviewId}/findings/${findingId}/fixes`,
+  );
+}
+
+export async function createFixProposal(
+  projectId: string,
+  reviewId: string,
+  findingId: string,
+): Promise<FixProposal> {
+  return apiRequest<FixProposal>(
+    `/projects/${projectId}/reviews/${reviewId}/findings/${findingId}/fixes`,
+    { method: "POST" },
+  );
+}
+
+export async function applyFixProposal(
+  projectId: string,
+  proposalId: string,
+): Promise<ApplyFixResponse> {
+  return apiRequest<ApplyFixResponse>(
+    `/projects/${projectId}/fixes/${proposalId}/apply`,
+    { method: "POST" },
+  );
+}
+
+export async function rejectFixProposal(
+  projectId: string,
+  proposalId: string,
+): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(
+    `/projects/${projectId}/fixes/${proposalId}/reject`,
+    { method: "POST" },
+  );
+}

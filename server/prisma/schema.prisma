@@ -58,6 +58,13 @@ enum ValidationStatus {
   INCONCLUSIVE
 }
 
+enum FixProposalStatus {
+  PENDING
+  APPLIED
+  REJECTED
+  STALE
+}
+
 // ==========================================
 // AUTHENTICATION
 // ==========================================
@@ -214,9 +221,32 @@ model Finding {
   suggestion  String?          @db.Text
   createdAt   DateTime         @default(now())
 
-  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  review        Review         @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  fixProposals  FixProposal[]
 
   @@index([reviewId, category, severity])
+}
+
+model FixProposal {
+  id              String            @id @default(uuid()) @db.Uuid
+  findingId       String            @db.Uuid
+  filePath        String            @db.VarChar(500)
+  originalHash    String            @db.VarChar(64)
+  originalContent String            @db.Text
+  proposedContent String            @db.Text
+  explanation     String            @db.Text
+  impact          String            @db.Text
+  instructions    String            @db.Text
+  changeSummary   String            @db.Text
+  status          FixProposalStatus @default(PENDING)
+  appliedAt       DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+
+  @@index([findingId, createdAt])
+  @@index([status, createdAt])
 }
 
 // ==========================================

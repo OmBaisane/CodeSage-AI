@@ -13,6 +13,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { FixesModule } from './fixes/fixes.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
     AiModule,
     ReviewsModule,
     DashboardModule,
+    FixesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

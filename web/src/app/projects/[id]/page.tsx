@@ -449,6 +449,17 @@ export default function ProjectWorkspacePage() {
 
   const isFileDirty = selectedFile !== null && content !== selectedFile.content;
 
+  const unsavedFilePaths = files
+    .filter((file) => {
+      const originalContent = openTabs.find(
+        (tab) => tab.id === file.id,
+      )?.content;
+      return (
+        fileDrafts[file.id] !== undefined &&
+        fileDrafts[file.id] !== originalContent
+      );
+    })
+    .map((file) => file.path);
   const filteredFiles = files.filter((file) =>
     file.path.toLowerCase().includes(fileSearch.trim().toLowerCase()),
   );
@@ -496,6 +507,28 @@ export default function ProjectWorkspacePage() {
         {/* AI REVIEW */}
 
         <ReviewPanel
+          projectId={projectId}
+          unsavedFilePaths={unsavedFilePaths}
+          onFileApplied={(updatedFile) => {
+            setFiles((current) =>
+              current.map((file) =>
+                file.id === updatedFile.id ? { ...file, ...updatedFile } : file,
+              ),
+            );
+            setOpenTabs((current) =>
+              current.map((tab) =>
+                tab.id === updatedFile.id ? updatedFile : tab,
+              ),
+            );
+            setSelectedFile((current) =>
+              current?.id === updatedFile.id ? updatedFile : current,
+            );
+            setFileDrafts((current) => {
+              const next = { ...current };
+              delete next[updatedFile.id];
+              return next;
+            });
+          }}
           fileCount={files.length}
           reviewJob={reviewJob}
           isStartingReview={isStartingReview}
