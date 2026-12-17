@@ -16,8 +16,17 @@ export const metadata: Metadata = {
     template: "%s | CodeSage AI",
   },
   description:
-    "AI-powered code reviews that help developers understand, review, and improve their code.",
+    "AI-powered code reviews and safe, approval-based fix proposals that help developers understand, review, and improve their code.",
   applicationName: "CodeSage AI",
+  keywords: [
+    "AI code review",
+    "automated code review",
+    "code quality",
+    "bug detection",
+    "security review",
+    "AI code fixes",
+    "developer tools",
+  ],
   alternates: {
     canonical: "/",
   },
@@ -28,11 +37,20 @@ export const metadata: Metadata = {
     description:
       "Analyze your code, uncover potential issues and improve software quality with AI-powered code reviews.",
     url: "/",
+    images: [
+      {
+        url: "/opengraph-image.png",
+        width: 1200,
+        height: 630,
+        alt: "CodeSage AI — Understand. Review. Improve.",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "CodeSage AI — Understand. Review. Improve.",
-    description: "AI-powered code reviews for better software quality.",
+    description: "AI-powered code reviews and approval-based code fixes.",
+    images: ["/opengraph-image.png"],
   },
 };
 

@@ -24,6 +24,10 @@ import {
   getProjectReviewJob,
   listProjectReviewHistory,
   getProjectReview,
+  getLatestFixProposal,
+  createFixProposal,
+  applyFixProposal,
+  rejectFixProposal,
 } from "./projects";
 
 describe("Project API", () => {
@@ -189,6 +193,44 @@ describe("Project API", () => {
 
     expect(apiRequestMock).toHaveBeenCalledWith(
       "/projects/project-123/reviews/review-123",
+    );
+  });
+});
+
+describe("AI Fix Assistant API", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiRequestMock.mockResolvedValue({});
+  });
+
+  it("loads the latest saved finding proposal", async () => {
+    await getLatestFixProposal("project-1", "review-1", "finding-1");
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      "/projects/project-1/reviews/review-1/findings/finding-1/fixes",
+    );
+  });
+
+  it("generates a finding-specific fix proposal", async () => {
+    await createFixProposal("project-1", "review-1", "finding-1");
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      "/projects/project-1/reviews/review-1/findings/finding-1/fixes",
+      { method: "POST" },
+    );
+  });
+
+  it("applies a proposal only through the explicit apply endpoint", async () => {
+    await applyFixProposal("project-1", "proposal-1");
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      "/projects/project-1/fixes/proposal-1/apply",
+      { method: "POST" },
+    );
+  });
+
+  it("rejects a pending proposal", async () => {
+    await rejectFixProposal("project-1", "proposal-1");
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      "/projects/project-1/fixes/proposal-1/reject",
+      { method: "POST" },
     );
   });
 });

@@ -31,8 +31,25 @@ const reviewCategories = [
 ];
 
 export default function Home() {
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL || "https://code-sage-ai-psi.vercel.app";
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "CodeSage AI",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Web",
+    url: siteUrl,
+    description:
+      "AI-powered code reviews and code fix proposals that help developers understand, review, and improve their code.",
+  };
+
   return (
     <main className="min-h-screen overflow-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
         <Link
           href="/"

@@ -10,6 +10,7 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
+import { Throttle } from '@nestjs/throttler';
 import { ReviewsService } from './reviews.service.js';
 
 @Controller('projects/:projectId/reviews')
@@ -32,6 +33,7 @@ export class ReviewsController {
   }
 
   @Post()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   createReview(
     @Req() request: AuthenticatedRequest,
     @Param('projectId', new ParseUUIDPipe()) projectId: string,

@@ -2,254 +2,143 @@
 
 ## Overview
 
-Base URL (local):
-`http://localhost:4000`
-
-Base URL (production):
-`https://codesage-ai-api.onrender.com`
-
-All request and response bodies use JSON unless an endpoint handles file uploads.
+- Local API: `http://localhost:4000`
+- Production API: `https://codesage-ai-api.onrender.com`
+- Request and response bodies use JSON unless an endpoint handles file uploads.
+- Protected endpoints use the HTTP-only `codesage_session` cookie.
+- Requests that modify data must originate from the configured trusted frontend origin.
 
 ## Authentication
 
-CodeSage AI uses cookie-based session authentication.
-
-- Session cookie: `codesage_session`
-- Cookie is HTTP-only.
-- Production cookies use `Secure` and `SameSite=None`.
-- The frontend must send requests with credentials enabled.
-- Protected endpoints require a valid, active session.
-- Admin endpoints additionally require the `ADMIN` role.
-
-Public endpoints:
-
-- `POST /auth/register`
-- `POST /auth/login`
-
-## Authentication Endpoints
-
 | Method | Endpoint         | Description                | Access        |
 | ------ | ---------------- | -------------------------- | ------------- |
-| POST   | `/auth/register` | Register a new account     | Public        |
-| POST   | `/auth/login`    | Log in to an account       | Public        |
-| GET    | `/auth/me`       | Get current user details   | Authenticated |
-| PATCH  | `/auth/password` | Change account password    | Authenticated |
-| DELETE | `/auth/account`  | Delete current account     | Authenticated |
-| POST   | `/auth/logout`   | Log out and revoke session | Authenticated |
+| POST   | `/auth/register` | Register a user            | Public        |
+| POST   | `/auth/login`    | Create a session           | Public        |
+| GET    | `/auth/me`       | Get the current user       | Authenticated |
+| PATCH  | `/auth/password` | Change password            | Authenticated |
+| DELETE | `/auth/account`  | Delete the current account | Authenticated |
+| POST   | `/auth/logout`   | Revoke the current session | Authenticated |
 
-### Registration
-
-`POST /auth/register`
-
-Creates a new user account.
-
-Example request:
+Registration example:
 
 ```json
 {
   "email": "user@example.com",
   "password": "StrongPassword123"
 }
-
-Validation:
-- Email must be valid.
-- Password must contain 12–128 characters.
-- New accounts receive the USER role by default.
-
-Login
-
-POST /auth/login
-
-Authenticates a user and establishes a session.
-
-Example request:
-{
-  "email": "user@example.com",
-  "password": "StrongPassword123"
-}
-
-The session is provided through the HTTP-only codesage_session cookie.
-
 ```
 
-## Project Endpoints
+Passwords must contain 12–128 characters. New accounts receive the `USER` role. The session token is issued through the HTTP-only `codesage_session` cookie; clients should send requests with credentials enabled.
 
-| Method | Endpoint                         | Description                                  |
-| ------ | -------------------------------- | -------------------------------------------- |
-| POST   | `/projects`                      | Create a project                             |
-| GET    | `/projects`                      | List user projects                           |
-| GET    | `/projects/:id`                  | Get project details                          |
-| PATCH  | `/projects/:id`                  | Update a project                             |
-| DELETE | `/projects/:id`                  | Delete a project                             |
-| GET    | `/projects/:id/files`            | List project files                           |
-| GET    | `/projects/:id/files/:fileId`    | Get file details                             |
-| DELETE | `/projects/:id/files/:fileId`    | Delete a project file                        |
-| POST   | `/projects/:id/files/paste`      | Create or update a file using pasted content |
-| POST   | `/projects/:id/files/upload`     | Upload a file                                |
-| POST   | `/projects/:id/files/upload-zip` | Upload a ZIP archive                         |
+## Projects and files
 
-All project endpoints require authentication. Users can access only their own projects and files.
+| Method | Endpoint                         | Description                       |
+| ------ | -------------------------------- | --------------------------------- |
+| POST   | `/projects`                      | Create a project                  |
+| GET    | `/projects`                      | List the current user's projects  |
+| GET    | `/projects/:id`                  | Get project details               |
+| PATCH  | `/projects/:id`                  | Update a project                  |
+| DELETE | `/projects/:id`                  | Delete a project                  |
+| GET    | `/projects/:id/files`            | List project files                |
+| GET    | `/projects/:id/files/:fileId`    | Get file content and metadata     |
+| DELETE | `/projects/:id/files/:fileId`    | Delete a file                     |
+| POST   | `/projects/:id/files/paste`      | Create or update a file from text |
+| POST   | `/projects/:id/files/upload`     | Upload one text file              |
+| POST   | `/projects/:id/files/upload-zip` | Import files from a ZIP archive   |
 
-### Create Project
+All project routes require authentication and enforce project ownership.
 
-`POST /projects`
-
-Example request:
+Create project example:
 
 ```json
 {
   "name": "My Project",
   "description": "A sample application"
 }
-
-Update Project
-PATCH /projects/:id
-
-Example request:
-{
-  "name": "Updated Project Name",
-  "description": "Updated project description"
-}
-
-At least one update field is required.
-File Management
-File content can be added through the paste endpoint or uploaded using multipart form data.
-- Maximum individual file size: 1 MB.
-- Maximum ZIP upload size: 10 MB.
-- File upload field name: file.
-- ZIP uploads use multipart form data.
 ```
 
-## Code Review Endpoints
+File constraints:
 
-| Method | Endpoint                                   | Description                |
-| ------ | ------------------------------------------ | -------------------------- |
-| GET    | `/projects/:projectId/reviews`             | Get project review history |
-| POST   | `/projects/:projectId/reviews`             | Start a new AI code review |
-| GET    | `/projects/:projectId/reviews/jobs/:jobId` | Get review job status      |
-| GET    | `/projects/:projectId/reviews/:reviewId`   | Get review details         |
+- Individual source files are limited to 1 MB.
+- A project can contain at most 100 files and 10 MB of source content.
+- ZIP uploads are limited to 10 MB.
+- Binary files and unsupported extensions are rejected.
+- The upload field name is `file`. JSON request bodies are accepted up to 2 MB to accommodate the documented source-file limit and request overhead.
 
-All review endpoints require authentication and access to the specified project.
+## AI code reviews
 
-### Start AI Review
+| Method | Endpoint                                   | Description               |
+| ------ | ------------------------------------------ | ------------------------- |
+| GET    | `/projects/:projectId/reviews`             | List review history       |
+| POST   | `/projects/:projectId/reviews`             | Queue a new review        |
+| GET    | `/projects/:projectId/reviews/jobs/:jobId` | Get job status and result |
+| GET    | `/projects/:projectId/reviews/:reviewId`   | Get a review detail       |
 
-`POST /projects/:projectId/reviews`
+Starting a review is limited to five requests per minute. Review history supports `page` and `limit` query parameters. Page defaults to 1 and limit defaults to 10 (maximum 50).
 
-Starts an asynchronous AI code review for a project.
+Review jobs can have these statuses: `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`, and `CANCELLED`.
 
-The review runs as a background job. Use the returned job information to track its progress.
+Reviews run against immutable project snapshots. Findings include category, severity, file path, line references, evidence, and suggested improvements.
 
-### Review Job Status
+## AI Fix Assistant
 
-`GET /projects/:projectId/reviews/jobs/:jobId`
+| Method | Endpoint                                                           | Description                                 |
+| ------ | ------------------------------------------------------------------ | ------------------------------------------- |
+| GET    | `/projects/:projectId/reviews/:reviewId/findings/:findingId/fixes` | Get the latest saved proposal for a finding |
+| POST   | `/projects/:projectId/reviews/:reviewId/findings/:findingId/fixes` | Generate a fix proposal                     |
+| POST   | `/projects/:projectId/fixes/:proposalId/apply`                     | Apply a proposal after explicit approval    |
+| POST   | `/projects/:projectId/fixes/:proposalId/reject`                    | Reject a pending proposal                   |
 
-Retrieves the current status of a review job.
+All routes require authentication and ownership of the project containing the review. Proposal generation is limited to five requests per minute. Complete-file proposals are limited to source files of 24,000 characters to reduce the risk of truncated AI output.
 
-Possible statuses:
+Generating a proposal does **not** modify source files. A proposal contains:
 
-- `QUEUED`
-- `PROCESSING`
-- `COMPLETED`
-- `FAILED`
-- `CANCELLED`
+- Explanation of why the finding matters
+- Potential impact
+- Actionable fix instructions
+- Change summary
+- Complete original and proposed file content for before/after review
 
-### Review History
+Applying a proposal verifies the immutable snapshot hash and current project-file hash. The file update and proposal status transition occur in one serializable transaction, with project file-size limits enforced. If the file changed after the review or proposal generation, the API returns `409 Conflict` and does not overwrite the newer content.
 
-`GET /projects/:projectId/reviews`
+Proposal lifecycle statuses are `PENDING`, `APPLIED`, `REJECTED`, and `STALE`.
 
-Returns review history for the specified project.
-
-Supports pagination:
-
-| Parameter | Description                | Default |
-| --------- | -------------------------- | ------- |
-| page      | Page number                | 1       |
-| limit     | Number of records per page | 10      |
-
-## Admin Endpoints
+## Administration
 
 All admin endpoints require authentication and the `ADMIN` role.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/admin/users` | List and search users |
-| GET | `/admin/users/:id` | Get user details |
-| PATCH | `/admin/users/:id/status` | Update user account status |
-| GET | `/admin/audit-logs` | View administrative audit logs |
-| GET | `/admin/overview` | Get admin dashboard overview |
-| GET | `/admin/review-jobs` | View review jobs |
-| PATCH | `/admin/users/:id/role` | Update user role |
+| Method | Endpoint                  | Description                    |
+| ------ | ------------------------- | ------------------------------ |
+| GET    | `/admin/users`            | Search and list users          |
+| GET    | `/admin/users/:id`        | Get user details               |
+| PATCH  | `/admin/users/:id/status` | Activate or suspend a user     |
+| PATCH  | `/admin/users/:id/role`   | Change a user's role           |
+| GET    | `/admin/audit-logs`       | List administrative audit logs |
+| GET    | `/admin/overview`         | Get admin dashboard metrics    |
+| GET    | `/admin/review-jobs`      | Inspect review jobs            |
 
-### User Management
+User listing supports `search`, `page`, and `limit` parameters. Page defaults to 1 and limit defaults to 20 (maximum 50). User statuses are `ACTIVE` and `SUSPENDED`; roles are `USER` and `ADMIN`.
 
-`GET /admin/users`
+## Error handling
 
-Supported query parameters:
+| Status | Meaning                                         |
+| ------ | ----------------------------------------------- |
+| 200    | Request successful                              |
+| 201    | Resource created                                |
+| 400    | Invalid request or validation failure           |
+| 401    | Authentication required                         |
+| 403    | Insufficient permissions or untrusted origin    |
+| 404    | Resource not found                              |
+| 409    | Resource conflict, including stale fix proposal |
+| 413    | Uploaded file too large                         |
+| 429    | Rate limit exceeded                             |
+| 500    | Internal server error                           |
 
-| Parameter | Description | Default |
-|---|---|---|
-| search | Search users | None |
-| page | Page number | 1 |
-| limit | Records per page (maximum 50) | 20 |
+## Security notes
 
-### Update User Status
-
-`PATCH /admin/users/:id/status`
-
-Allowed status values:
-
-- `ACTIVE`
-- `SUSPENDED`
-
-### Update User Role
-
-`PATCH /admin/users/:id/role`
-
-Allowed roles:
-
-- `USER`
-- `ADMIN`
-
-### Audit Logs
-
-`GET /admin/audit-logs`
-
-Supports action filtering and pagination.
-
-### Review Job Management
-
-`GET /admin/review-jobs`
-
-Supported statuses:
-
-- `QUEUED`
-- `PROCESSING`
-- `COMPLETED`
-- `FAILED`
-- `CANCELLED`
-
-## General Error Handling
-
-The API uses standard HTTP status codes.
-
-| Status | Meaning |
-|---|---|
-| 200 | Request successful |
-| 201 | Resource created |
-| 400 | Invalid request |
-| 401 | Authentication required |
-| 403 | Insufficient permissions |
-| 404 | Resource not found |
-| 409 | Resource conflict |
-| 413 | Uploaded file too large |
-| 429 | Rate limit exceeded |
-| 500 | Internal server error |
-
-## Security Notes
-
-- Never expose session cookies or API keys.
+- Never expose session cookies, API keys, or database credentials.
 - Use HTTPS in production.
 - Keep environment files private.
-- Admin routes require the ADMIN role.
-- Validate request payloads before processing.
-- Authentication is handled through HTTP-only cookies, not Bearer tokens.
+- Admin routes enforce role-based access control.
+- Project routes enforce user ownership.
+- Authentication uses HTTP-only cookies, not bearer tokens.
