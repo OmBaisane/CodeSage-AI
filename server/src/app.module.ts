@@ -11,6 +11,8 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { AdminModule } from './admin/admin.module.js';
 
 import { AiModule } from './ai/ai.module.js';
+import { AiAssistantModule } from './ai-assistant/ai-assistant.module.js';
+
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { FixesModule } from './fixes/fixes.module.js';
@@ -30,6 +32,7 @@ import { FixesModule } from './fixes/fixes.module.js';
     ReviewsModule,
     DashboardModule,
     FixesModule,
+    AiAssistantModule,
   ],
   controllers: [AppController],
   providers: [AppService],

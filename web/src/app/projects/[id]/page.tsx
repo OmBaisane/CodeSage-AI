@@ -25,6 +25,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useReviewPolling } from "@/hooks/use-review-polling";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { AiAssistant } from "@/components/projects/ai-assistant";
 
 import { ReviewPanel } from "@/components/reviews/review-panel";
 import { ReviewHistory } from "@/components/reviews/review-history";
@@ -536,6 +537,12 @@ export default function ProjectWorkspacePage() {
         />
 
         <ReviewHistory projectId={projectId} refreshKey={historyRefreshKey} />
+
+        <AiAssistant
+          projectId={projectId}
+          projectName={project?.name ?? "Project"}
+        />
+
         <WorkspacePasteForm
           show={showPasteForm}
           newPath={newPath}

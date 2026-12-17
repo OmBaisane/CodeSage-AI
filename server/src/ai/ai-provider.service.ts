@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+export interface AiChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 interface GroqResponse {
   choices?: Array<{
     message?: {
@@ -28,6 +33,34 @@ export class AiProviderService {
   async generateCompletion(
     systemPrompt: string,
     userPrompt: string,
+  ): Promise<string> {
+    return this.requestCompletion([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ]);
+  }
+
+  async generateConversationCompletion(
+    systemPrompt: string,
+    conversationMessages: AiChatMessage[],
+  ): Promise<string> {
+    if (conversationMessages.length === 0) {
+      throw new InternalServerErrorException(
+        'Conversation messages cannot be empty.',
+      );
+    }
+
+    return this.requestCompletion([
+      { role: 'system', content: systemPrompt },
+      ...conversationMessages,
+    ]);
+  }
+
+  private async requestCompletion(
+    messages: Array<{
+      role: 'system' | 'user' | 'assistant';
+      content: string;
+    }>,
   ): Promise<string> {
     const apiKey = this.configService.getOrThrow<string>('GROQ_API_KEY');
     const model = this.configService.getOrThrow<string>('GROQ_MODEL');
@@ -54,10 +87,7 @@ export class AiProviderService {
           signal: AbortSignal.timeout(timeout),
           body: JSON.stringify({
             model,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt },
-            ],
+            messages,
             max_completion_tokens: maxTokens,
             temperature: 0.2,
           }),

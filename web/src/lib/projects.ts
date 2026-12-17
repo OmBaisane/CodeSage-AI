@@ -49,11 +49,7 @@ export interface UploadZipResponse {
 }
 
 export type ReviewJobStatus =
-  | "QUEUED"
-  | "PROCESSING"
-  | "COMPLETED"
-  | "FAILED"
-  | "CANCELLED";
+  "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
 
 export type ReviewStatus = "COMPLETED" | "PARTIAL";
 
@@ -366,5 +362,83 @@ export async function rejectFixProposal(
   return apiRequest<{ message: string }>(
     `/projects/${projectId}/fixes/${proposalId}/reject`,
     { method: "POST" },
+  );
+}
+
+// ==========================================
+// AI PROJECT ASSISTANT API
+// ==========================================
+
+export interface AiConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    messages: number;
+  };
+}
+
+export interface AiMessage {
+  id: string;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  createdAt: string;
+}
+
+export interface CreateAiConversationInput {
+  title?: string;
+}
+
+export interface SendAiMessageInput {
+  content: string;
+}
+
+export interface SendAiMessageResponse {
+  userMessage: AiMessage;
+  assistantMessage: AiMessage;
+}
+
+export async function createAiConversation(
+  projectId: string,
+  input: CreateAiConversationInput = {},
+): Promise<AiConversation> {
+  return apiRequest<AiConversation>(
+    `/projects/${projectId}/ai-assistant/conversations`,
+    {
+      method: "POST",
+      body: input,
+    },
+  );
+}
+
+export async function listAiConversations(
+  projectId: string,
+): Promise<AiConversation[]> {
+  return apiRequest<AiConversation[]>(
+    `/projects/${projectId}/ai-assistant/conversations`,
+  );
+}
+
+export async function getAiConversationMessages(
+  projectId: string,
+  conversationId: string,
+): Promise<AiMessage[]> {
+  return apiRequest<AiMessage[]>(
+    `/projects/${projectId}/ai-assistant/conversations/${conversationId}/messages`,
+  );
+}
+
+export async function sendAiMessage(
+  projectId: string,
+  conversationId: string,
+  input: SendAiMessageInput,
+): Promise<SendAiMessageResponse> {
+  return apiRequest<SendAiMessageResponse>(
+    `/projects/${projectId}/ai-assistant/conversations/${conversationId}/messages`,
+    {
+      method: "POST",
+      body: input,
+    },
   );
 }
