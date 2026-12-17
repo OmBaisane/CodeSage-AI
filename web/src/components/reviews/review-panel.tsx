@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ReviewOverview } from "./results/review-overview";
 import type { FindingSeverity, ReviewJobResponse } from "@/lib/projects";
 
 interface ReviewPanelProps {
@@ -194,27 +195,8 @@ export function ReviewPanel({
                   Model: {reviewJob.review.model}
                 </p>
               </div>
-
-              {/* FINDING COUNTS */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {(["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"] as const).map(
-                  (severity) => {
-                    const count = reviewJob.review!.findings.filter(
-                      (finding) => finding.severity === severity,
-                    ).length;
-
-                    return (
-                      <div
-                        key={severity}
-                        className="rounded-lg border border-border p-3"
-                      >
-                        <p className="text-xs text-muted">{severity}</p>
-                        <p className="mt-1 text-2xl font-bold">{count}</p>
-                      </div>
-                    );
-                  },
-                )}
-              </div>
+              {/* REVIEW INTELLIGENCE */}
+              <ReviewOverview findings={reviewJob.review.findings} />
 
               {/* VALIDATION */}
               <div>
