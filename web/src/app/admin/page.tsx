@@ -85,37 +85,19 @@ export default function AdminOverviewPage() {
   }, []);
 
   useEffect(() => {
-    let isActive = true;
+    let active = true;
 
-    async function fetchOverview() {
-      try {
-        const result = await apiRequest<AdminOverview>("/admin/overview");
-
-        if (isActive) {
-          setOverview(result);
-          setError("");
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Unable to load administrator statistics.",
-          );
-        }
-      } finally {
-        if (isActive) {
-          setIsLoading(false);
-        }
+    const timer = window.setTimeout(() => {
+      if (active) {
+        void loadOverview();
       }
-    }
-
-    void fetchOverview();
+    }, 0);
 
     return () => {
-      isActive = false;
+      active = false;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [loadOverview]);
 
   const statistics = [
     {

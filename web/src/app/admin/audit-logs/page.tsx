@@ -86,38 +86,17 @@ export default function AdminAuditLogsPage() {
   useEffect(() => {
     let active = true;
 
-    async function fetchLogs() {
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          limit: "20",
-        });
-
-        if (action) params.set("action", action);
-
-        const result = await apiRequest<AuditLogsResponse>(
-          `/admin/audit-logs?${params.toString()}`,
-        );
-
-        if (active) {
-          setLogs(result.data);
-          setTotal(result.pagination.total);
-          setTotalPages(Math.max(1, result.pagination.totalPages));
-          setError("");
-        }
-      } catch (err) {
-        if (active) setError(getErrorMessage(err));
-      } finally {
-        if (active) setIsLoading(false);
+    const timer = window.setTimeout(() => {
+      if (active) {
+        void loadLogs();
       }
-    }
-
-    void fetchLogs();
+    }, 0);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [page, action]);
+  }, [loadLogs]);
 
   return (
     <div>

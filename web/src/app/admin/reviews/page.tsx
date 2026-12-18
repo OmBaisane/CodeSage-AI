@@ -121,38 +121,17 @@ export default function AdminReviewsPage() {
   useEffect(() => {
     let active = true;
 
-    async function fetchJobs() {
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          limit: "20",
-        });
-
-        if (status) params.set("status", status);
-
-        const result = await apiRequest<JobsResponse>(
-          `/admin/review-jobs?${params.toString()}`,
-        );
-
-        if (active) {
-          setJobs(result.data);
-          setTotal(result.pagination.total);
-          setTotalPages(Math.max(1, result.pagination.totalPages));
-          setError("");
-        }
-      } catch (err) {
-        if (active) setError(errorMessage(err));
-      } finally {
-        if (active) setIsLoading(false);
+    const timer = window.setTimeout(() => {
+      if (active) {
+        void loadJobs();
       }
-    }
-
-    void fetchJobs();
+    }, 0);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [page, status]);
+  }, [loadJobs]);
 
   return (
     <div>

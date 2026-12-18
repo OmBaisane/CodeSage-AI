@@ -73,47 +73,19 @@ export default function AdminUsersPage() {
   }, [page, search]);
 
   useEffect(() => {
-    let isActive = true;
+    let active = true;
 
-    async function fetchUsers() {
-      setError("");
-
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          limit: "20",
-        });
-
-        if (search) {
-          params.set("search", search);
-        }
-
-        const result = await apiRequest<UsersResponse>(
-          `/admin/users?${params.toString()}`,
-        );
-
-        if (isActive) {
-          setUsers(result.data);
-          setTotal(result.pagination.total);
-          setTotalPages(Math.max(1, result.pagination.totalPages));
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(getErrorMessage(err));
-        }
-      } finally {
-        if (isActive) {
-          setIsLoading(false);
-        }
+    const timer = window.setTimeout(() => {
+      if (active) {
+        void loadUsers();
       }
-    }
-
-    void fetchUsers();
+    }, 0);
 
     return () => {
-      isActive = false;
+      active = false;
+      window.clearTimeout(timer);
     };
-  }, [page, search]);
+  }, [loadUsers]);
 
   async function updateUser(user: AdminUser, type: "status" | "role") {
     const nextStatus = user.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
