@@ -18,10 +18,10 @@ const defaultPreferences: Preferences = {
 };
 
 const inputClass =
-  "w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-violet-400";
+  "w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-primary";
 
 const buttonClass =
-  "rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function SettingsPage() {
   const { user } = useAuth();
@@ -52,14 +52,13 @@ export function SettingsPage() {
         });
       }
     } catch {
-       
       setPreferences(defaultPreferences);
     }
   }, []);
 
   function updatePreference(key: keyof Preferences, value: boolean) {
     const updated = { ...preferences, [key]: value };
-     
+
     setPreferences(updated);
     localStorage.setItem(
       "codesage-settings-preferences",
@@ -205,7 +204,7 @@ export function SettingsPage() {
                 onChange={(event) =>
                   updatePreference(key, event.target.checked)
                 }
-                className="h-4 w-4 accent-violet-500"
+                className="h-4 w-4 accent-primary"
               />
             </label>
           ))}

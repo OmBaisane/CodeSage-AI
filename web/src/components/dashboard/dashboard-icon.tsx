@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 type DashboardIconName =
   | "grid"
+  | "settings"
   | "folder"
   | "review"
   | "plus"
@@ -15,6 +16,15 @@ type DashboardIconName =
   | "spark";
 
 const paths: Record<DashboardIconName, ReactNode> = {
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path
+        d="m19.4 15 .1.1a2 2 0 1 1-2.8 2.8l-.1-.1a2 2 0 0 0-3.4 1.4v.3a2 2 0 1 1-4 0v-.2a2 2 0 0 0-3.4-1.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A2 2 0 0 0 1.6 12a2 2 0 0 1 0-4h.2a2 2 0 0 0 1.4-3.4l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A2 2 0 0 0 9.4.4v-.2a2 2 0 1 1 4 0v.2a2 2 0 0 0 3.4 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A2 2 0 0 0 21 8h.2a2 2 0 1 1 0 4H21a2 2 0 0 0-1.6 3Z"
+        transform="translate(1 1) scale(.92)"
+      />
+    </>
+  ),
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />

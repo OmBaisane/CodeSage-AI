@@ -19,7 +19,7 @@ interface AppShellProps {
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: "grid" as const },
   { label: "Projects", href: "/projects", icon: "folder" as const },
-  { label: "Settings", href: "/settings", icon: "grid" as const },
+  { label: "Settings", href: "/settings", icon: "settings" as const },
 ];
 
 export function AppShell({
