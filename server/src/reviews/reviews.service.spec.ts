@@ -265,6 +265,24 @@ describe('ReviewsService', () => {
     expect(prisma.review.findMany).not.toHaveBeenCalled();
   });
 
+  it('rejects review history pages above the maximum bound', async () => {
+    await expect(
+      service.getReviewHistory(userId, projectId, 10_001, 10),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects review history search queries longer than 200 characters', async () => {
+    await expect(
+      service.getReviewHistory(userId, projectId, 1, 10, {
+        search: 'a'.repeat(201),
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+
   it('returns the review for an authenticated project owner', async () => {
     const review = {
       id: 'review-1',

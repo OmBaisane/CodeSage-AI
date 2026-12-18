@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const adminUsersQuerySchema = z.object({
   search: z.string().trim().max(254).optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
@@ -12,7 +12,7 @@ export const updateUserStatusSchema = z.object({
 
 export const adminAuditLogsQuerySchema = z.object({
   action: z.string().trim().min(1).max(100).optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
@@ -20,7 +20,7 @@ export const adminReviewJobsQuerySchema = z.object({
   status: z
     .enum(['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED', 'CANCELLED'])
     .optional(),
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 

@@ -39,6 +39,7 @@ export class ReviewsService {
     if (
       !Number.isInteger(page) ||
       page < 1 ||
+      page > 10_000 ||
       !Number.isInteger(limit) ||
       limit < 1
     ) {
@@ -65,6 +66,10 @@ export class ReviewsService {
       (from && to && from > to)
     ) {
       throw new BadRequestException('Invalid date range.');
+    }
+
+    if (filters.search !== undefined && filters.search.length > 200) {
+      throw new BadRequestException('Search query must not exceed 200 characters.');
     }
 
     const pageSize = Math.min(limit, 50);
