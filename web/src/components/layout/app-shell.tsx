@@ -19,6 +19,7 @@ interface AppShellProps {
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: "grid" as const },
   { label: "Projects", href: "/projects", icon: "folder" as const },
+  { label: "Settings", href: "/settings", icon: "grid" as const },
 ];
 
 export function AppShell({
@@ -86,10 +87,9 @@ export function AppShell({
             <nav className="space-y-1">
               {navigation.map((item) => {
                 const active =
-                  item.href === "/dashboard"
-                    ? pathname === "/dashboard"
-                    : pathname === "/projects" ||
-                      pathname.startsWith("/projects/");
+                  pathname === item.href ||
+                  (item.href === "/projects" &&
+                    pathname.startsWith("/projects/"));
 
                 return (
                   <Link

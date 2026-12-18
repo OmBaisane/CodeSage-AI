@@ -61,3 +61,20 @@ export async function logout(): Promise<void> {
     method: "POST",
   });
 }
+
+export async function changePassword(input: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  return apiRequest("/auth/password", {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export async function deleteAccount(input: { password: string }) {
+  return apiRequest("/auth/account", {
+    method: "DELETE",
+    body: input,
+  });
+}
