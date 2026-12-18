@@ -49,7 +49,11 @@ export interface UploadZipResponse {
 }
 
 export type ReviewJobStatus =
-  "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
+  | "QUEUED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
 
 export type ReviewStatus = "COMPLETED" | "PARTIAL";
 
@@ -286,9 +290,38 @@ export async function listProjectReviewHistory(
   projectId: string,
   page = 1,
   limit = 10,
+  filters: ReviewHistoryFilters = {},
 ): Promise<ReviewHistoryResponse> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (filters.search?.trim()) params.set("search", filters.search.trim());
+  if (filters.status) params.set("status", filters.status);
+  if (filters.severity) params.set("severity", filters.severity);
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+
   return apiRequest<ReviewHistoryResponse>(
-    `/projects/${projectId}/reviews?page=${page}&limit=${limit}`,
+    `/projects/${projectId}/reviews?${params.toString()}`,
+  );
+}
+
+export async function getProjectReviewInsights(
+  projectId: string,
+): Promise<ReviewInsights> {
+  return apiRequest<ReviewInsights>(`/projects/${projectId}/reviews/insights`);
+}
+
+export async function compareProjectReviews(
+  projectId: string,
+  reviewIds: string[],
+): Promise<ReviewComparison> {
+  const params = new URLSearchParams({ ids: reviewIds.join(",") });
+
+  return apiRequest<ReviewComparison>(
+    `/projects/${projectId}/reviews/compare?${params.toString()}`,
   );
 }
 
@@ -299,6 +332,52 @@ export async function getProjectReview(
   return apiRequest<ReviewDetail>(`/projects/${projectId}/reviews/${reviewId}`);
 }
 
+export interface ReviewHistoryFilters {
+  search?: string;
+  status?: "COMPLETED" | "PARTIAL";
+  severity?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
+  from?: string;
+  to?: string;
+}
+
+export interface ReviewSeverityBreakdown {
+  CRITICAL: number;
+  HIGH: number;
+  MEDIUM: number;
+  LOW: number;
+  INFO: number;
+}
+
+export interface ReviewInsights {
+  totalReviews: number;
+  completedReviews: number;
+  partialReviews: number;
+  totalFindings: number;
+  averageFindingsPerReview: number;
+  severityBreakdown: ReviewSeverityBreakdown;
+}
+
+export interface ReviewComparisonItem {
+  id: string;
+  status: ReviewStatus;
+  createdAt: string;
+  summary: string;
+  findingCount: number;
+  severityBreakdown: ReviewSeverityBreakdown;
+  validationResults: {
+    checkName: string;
+    status: string;
+  }[];
+}
+
+export interface ReviewComparison {
+  previous: ReviewComparisonItem;
+  current: ReviewComparisonItem;
+  difference: {
+    findingCount: number;
+    severityBreakdown: ReviewSeverityBreakdown;
+  };
+}
 // AI FIX ASSISTANT API
 export type FixProposalStatus = "PENDING" | "APPLIED" | "REJECTED" | "STALE";
 

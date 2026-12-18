@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client.js';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import {
@@ -25,6 +26,13 @@ export class ReviewsService {
     projectId: string,
     page = 1,
     limit = 10,
+    filters: {
+      search?: string;
+      status?: 'COMPLETED' | 'PARTIAL';
+      severity?: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';
+      from?: string;
+      to?: string;
+    } = {},
   ) {
     await this.projectsService.findOne(userId, projectId);
 
@@ -37,15 +45,91 @@ export class ReviewsService {
       throw new BadRequestException('Invalid pagination parameters.');
     }
 
+    const validStatuses = ['COMPLETED', 'PARTIAL'];
+    const validSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'];
+
+    if (filters.status && !validStatuses.includes(filters.status)) {
+      throw new BadRequestException('Invalid review status.');
+    }
+
+    if (filters.severity && !validSeverities.includes(filters.severity)) {
+      throw new BadRequestException('Invalid finding severity.');
+    }
+
+    const from = filters.from ? new Date(filters.from) : undefined;
+    const to = filters.to ? new Date(filters.to) : undefined;
+
+    if (
+      (from && Number.isNaN(from.getTime())) ||
+      (to && Number.isNaN(to.getTime())) ||
+      (from && to && from > to)
+    ) {
+      throw new BadRequestException('Invalid date range.');
+    }
+
     const pageSize = Math.min(limit, 50);
     const skip = (page - 1) * pageSize;
+    const search = filters.search?.trim();
 
-    const where = {
+    const where: Prisma.ReviewWhereInput = {
       job: {
         snapshot: {
           projectId,
         },
       },
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.severity
+        ? {
+            findings: {
+              some: {
+                severity: filters.severity as
+                  'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO',
+              },
+            },
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { summary: { contains: search, mode: 'insensitive' as const } },
+              { model: { contains: search, mode: 'insensitive' as const } },
+              {
+                findings: {
+                  some: {
+                    OR: [
+                      {
+                        title: {
+                          contains: search,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        description: {
+                          contains: search,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        filePath: {
+                          contains: search,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+      ...(from || to
+        ? {
+            createdAt: {
+              ...(from ? { gte: from } : {}),
+              ...(to ? { lte: to } : {}),
+            },
+          }
+        : {}),
     };
 
     const [reviews, total] = await this.prisma.$transaction([
@@ -90,6 +174,157 @@ export class ReviewsService {
     };
   }
 
+  async getReviewInsights(userId: string, projectId: string) {
+    await this.projectsService.findOne(userId, projectId);
+
+    const reviews = await this.prisma.review.findMany({
+      where: {
+        job: {
+          snapshot: {
+            projectId,
+          },
+        },
+      },
+      select: {
+        status: true,
+        findings: {
+          select: {
+            severity: true,
+          },
+        },
+      },
+    });
+
+    const severityBreakdown = {
+      CRITICAL: 0,
+      HIGH: 0,
+      MEDIUM: 0,
+      LOW: 0,
+      INFO: 0,
+    };
+
+    let totalFindings = 0;
+    let completed = 0;
+    let partial = 0;
+
+    for (const review of reviews) {
+      if (review.status === 'COMPLETED') completed++;
+      if (review.status === 'PARTIAL') partial++;
+
+      for (const finding of review.findings) {
+        severityBreakdown[finding.severity]++;
+        totalFindings++;
+      }
+    }
+
+    return {
+      totalReviews: reviews.length,
+      completedReviews: completed,
+      partialReviews: partial,
+      totalFindings,
+      averageFindingsPerReview:
+        reviews.length > 0
+          ? Number((totalFindings / reviews.length).toFixed(2))
+          : 0,
+      severityBreakdown,
+    };
+  }
+
+  async compareReviews(userId: string, projectId: string, reviewIds: string[]) {
+    await this.projectsService.findOne(userId, projectId);
+
+    const uniqueIds = [...new Set(reviewIds)];
+
+    if (uniqueIds.length !== 2 || uniqueIds.some((id) => !id)) {
+      throw new BadRequestException(
+        'Exactly two distinct review IDs are required.',
+      );
+    }
+
+    const reviews = await this.prisma.review.findMany({
+      where: {
+        id: { in: uniqueIds },
+        job: {
+          snapshot: {
+            projectId,
+          },
+        },
+      },
+      include: {
+        findings: {
+          select: {
+            id: true,
+            severity: true,
+            category: true,
+            title: true,
+            filePath: true,
+          },
+        },
+        validationResults: {
+          select: {
+            checkName: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
+
+    if (reviews.length !== 2) {
+      throw new BadRequestException(
+        'Both reviews must exist in the selected project.',
+      );
+    }
+
+    const summarize = (review: (typeof reviews)[number]) => {
+      const severityBreakdown = {
+        CRITICAL: 0,
+        HIGH: 0,
+        MEDIUM: 0,
+        LOW: 0,
+        INFO: 0,
+      };
+
+      for (const finding of review.findings) {
+        severityBreakdown[finding.severity]++;
+      }
+
+      return {
+        id: review.id,
+        status: review.status,
+        createdAt: review.createdAt,
+        summary: review.summary,
+        findingCount: review.findings.length,
+        severityBreakdown,
+        validationResults: review.validationResults,
+      };
+    };
+
+    const [previous, current] = reviews.map(summarize);
+
+    return {
+      previous,
+      current,
+      difference: {
+        findingCount: current.findingCount - previous.findingCount,
+        severityBreakdown: {
+          CRITICAL:
+            current.severityBreakdown.CRITICAL -
+            previous.severityBreakdown.CRITICAL,
+          HIGH:
+            current.severityBreakdown.HIGH - previous.severityBreakdown.HIGH,
+          MEDIUM:
+            current.severityBreakdown.MEDIUM -
+            previous.severityBreakdown.MEDIUM,
+          LOW: current.severityBreakdown.LOW - previous.severityBreakdown.LOW,
+          INFO:
+            current.severityBreakdown.INFO - previous.severityBreakdown.INFO,
+        },
+      },
+    };
+  }
   async getReview(userId: string, projectId: string, reviewId: string) {
     await this.projectsService.findOne(userId, projectId);
 
