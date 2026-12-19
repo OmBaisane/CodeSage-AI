@@ -41,7 +41,7 @@ export function AppShell({
 
     try {
       await logout();
-      router.replace("/");
+      router.replace("/login");
     } catch {
       setIsLoggingOut(false);
     }

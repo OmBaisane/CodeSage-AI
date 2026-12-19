@@ -232,3 +232,9 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Hide native browser password reveal controls */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
