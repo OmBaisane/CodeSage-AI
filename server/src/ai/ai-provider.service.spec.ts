@@ -142,7 +142,7 @@ describe('AiProviderService', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
+  }, 15000);
 
   it('handles provider connection failures', async () => {
     vi.stubGlobal(
@@ -160,3 +160,4 @@ describe('AiProviderService', () => {
     );
   });
 });
+

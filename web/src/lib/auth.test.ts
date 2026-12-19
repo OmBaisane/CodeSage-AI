@@ -8,12 +8,7 @@ vi.mock("./api", () => ({
   apiRequest: apiRequestMock,
 }));
 
-import {
-  getCurrentUser,
-  login,
-  logout,
-  register,
-} from "./auth";
+import { getCurrentUser, login, logout, register } from "./auth";
 
 describe("Authentication API", () => {
   beforeEach(() => {
@@ -23,6 +18,7 @@ describe("Authentication API", () => {
   const user = {
     id: "user-123",
     email: "test@example.com",
+    name: "Test User",
     role: "USER" as const,
   };
 
@@ -32,25 +28,19 @@ describe("Authentication API", () => {
       .mockResolvedValueOnce({ user });
 
     const input = {
+      name: "Test User",
       email: "test@example.com",
       password: "SecurePassword123!",
     };
 
     await expect(register(input)).resolves.toEqual(user);
 
-    expect(apiRequestMock).toHaveBeenNthCalledWith(
-      1,
-      "/auth/register",
-      {
-        method: "POST",
-        body: input,
-      },
-    );
+    expect(apiRequestMock).toHaveBeenNthCalledWith(1, "/auth/register", {
+      method: "POST",
+      body: input,
+    });
 
-    expect(apiRequestMock).toHaveBeenNthCalledWith(
-      2,
-      "/auth/me",
-    );
+    expect(apiRequestMock).toHaveBeenNthCalledWith(2, "/auth/me");
   });
 
   it("logs in a user and retrieves the current user", async () => {
@@ -65,19 +55,12 @@ describe("Authentication API", () => {
 
     await expect(login(input)).resolves.toEqual(user);
 
-    expect(apiRequestMock).toHaveBeenNthCalledWith(
-      1,
-      "/auth/login",
-      {
-        method: "POST",
-        body: input,
-      },
-    );
+    expect(apiRequestMock).toHaveBeenNthCalledWith(1, "/auth/login", {
+      method: "POST",
+      body: input,
+    });
 
-    expect(apiRequestMock).toHaveBeenNthCalledWith(
-      2,
-      "/auth/me",
-    );
+    expect(apiRequestMock).toHaveBeenNthCalledWith(2, "/auth/me");
   });
 
   it("retrieves the current authenticated user", async () => {
@@ -93,12 +76,9 @@ describe("Authentication API", () => {
 
     await expect(logout()).resolves.toBeUndefined();
 
-    expect(apiRequestMock).toHaveBeenCalledWith(
-      "/auth/logout",
-      {
-        method: "POST",
-      },
-    );
+    expect(apiRequestMock).toHaveBeenCalledWith("/auth/logout", {
+      method: "POST",
+    });
   });
 
   it("propagates registration errors", async () => {
@@ -108,6 +88,7 @@ describe("Authentication API", () => {
 
     await expect(
       register({
+        name: "Test User",
         email: "test@example.com",
         password: "SecurePassword123!",
       }),

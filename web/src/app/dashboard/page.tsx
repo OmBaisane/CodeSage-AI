@@ -219,7 +219,9 @@ export default function DashboardPage() {
             <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[42px]">
               Welcome back,
               <br />
-              <span className="text-gradient">{user.email.split("@")[0]}</span>
+              <span className="text-gradient">
+                {user.name?.trim() || user.email.split("@")[0]}
+              </span>
             </h1>
 
             <p className="mt-4 max-w-lg text-sm leading-7 text-muted sm:text-base">

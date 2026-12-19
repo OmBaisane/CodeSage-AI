@@ -8,6 +8,8 @@ interface AuditLog {
   id: string;
   action: string;
   metadata: unknown;
+  actorEmail: string | null;
+  targetUserEmail: string | null;
   createdAt: string;
   actor: {
     id: string;
@@ -237,10 +239,12 @@ export default function AdminAuditLogsPage() {
                       </span>
                     </td>
 
-                    <td className="px-5 py-4">{log.actor.email}</td>
+                    <td className="px-5 py-4">
+                      {log.actorEmail ?? log.actor?.email ?? "—"}
+                    </td>
 
                     <td className="px-5 py-4">
-                      {log.targetUser?.email ?? "—"}
+                      {log.targetUserEmail ?? log.targetUser?.email ?? "—"}
                     </td>
 
                     <td className="px-5 py-4 text-xs text-muted">
@@ -339,12 +343,18 @@ export default function AdminAuditLogsPage() {
 
               <div>
                 <p className="text-xs text-muted">Administrator</p>
-                <p className="mt-1">{selectedLog.actor.email}</p>
+                <p className="mt-1">
+                  {selectedLog.actorEmail ?? selectedLog.actor?.email ?? "—"}
+                </p>
               </div>
 
               <div>
                 <p className="text-xs text-muted">Target user</p>
-                <p className="mt-1">{selectedLog.targetUser?.email ?? "—"}</p>
+                <p className="mt-1">
+                  {selectedLog.targetUserEmail ??
+                    selectedLog.targetUser?.email ??
+                    "—"}
+                </p>
               </div>
 
               <div>

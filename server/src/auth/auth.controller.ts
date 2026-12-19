@@ -20,6 +20,8 @@ import {
   deleteAccountSchema,
   loginSchema,
   registerSchema,
+  updateNameSchema,
+  type UpdateNameInput,
   type ChangePasswordInput,
   type DeleteAccountInput,
   type LoginInput,
@@ -98,6 +100,17 @@ export class AuthController {
     return { user: request.user };
   }
 
+  @Patch('name')
+  @HttpCode(HttpStatus.OK)
+  async updateName(
+    @Req() request: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(updateNameSchema))
+    input: UpdateNameInput,
+  ) {
+    const user = await this.authService.updateName(request.user.id, input);
+
+    return { user };
+  }
   @Patch('password')
   @HttpCode(HttpStatus.OK)
   async changePassword(

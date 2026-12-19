@@ -3,6 +3,7 @@ import { apiRequest } from "./api";
 export interface AuthUser {
   id: string;
   email: string;
+  name: string | null;
   role: "USER" | "ADMIN";
 }
 
@@ -23,6 +24,7 @@ interface MessageResponse {
 }
 
 export interface RegisterInput {
+  name: string;
   email: string;
   password: string;
 }
@@ -60,6 +62,17 @@ export async function logout(): Promise<void> {
   await apiRequest<MessageResponse>("/auth/logout", {
     method: "POST",
   });
+}
+
+export async function updateName(name: string): Promise<AuthUser> {
+  const response = await apiRequest<{
+    user: { id: string; name: string | null };
+  }>("/auth/name", {
+    method: "PATCH",
+    body: { name },
+  });
+
+  return getCurrentUser();
 }
 
 export async function changePassword(input: {

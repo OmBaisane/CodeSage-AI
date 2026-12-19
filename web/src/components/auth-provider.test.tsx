@@ -1,4 +1,10 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import {
@@ -19,6 +25,7 @@ const mockedLogout = vi.mocked(logoutRequest);
 const testUser: AuthUser = {
   id: "user-123",
   email: "test@example.com",
+  name: "Test User",
   role: "USER",
 };
 
@@ -96,12 +103,10 @@ describe("AuthProvider", () => {
   });
 
   it("refreshes the current user", async () => {
-    mockedGetCurrentUser
-      .mockResolvedValueOnce(testUser)
-      .mockResolvedValueOnce({
-        ...testUser,
-        email: "updated@example.com",
-      });
+    mockedGetCurrentUser.mockResolvedValueOnce(testUser).mockResolvedValueOnce({
+      ...testUser,
+      email: "updated@example.com",
+    });
 
     const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -174,7 +179,9 @@ describe("AuthProvider", () => {
   });
 
   it("throws when useAuth is used outside AuthProvider", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
 
     try {
       expect(() => renderHook(() => useAuth())).toThrow(

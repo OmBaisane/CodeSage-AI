@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { refreshUser } = useAuth();
 
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -47,6 +48,7 @@ export default function RegisterPage() {
 
     try {
       const authenticatedUser = await register({
+        name: name.trim(),
         email: email.trim(),
         password,
       });
@@ -85,6 +87,17 @@ export default function RegisterPage() {
             <span>{error}</span>
           </div>
         )}
+
+        <Input
+          label="Full name"
+          type="text"
+          placeholder="Your full name"
+          autoComplete="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={100}
+          required
+        />
 
         <Input
           label="Email address"
@@ -181,6 +194,7 @@ export default function RegisterPage() {
           className="group w-full"
           disabled={
             isSubmitting ||
+            !name.trim() ||
             !email.trim() ||
             password.length < 12 ||
             !confirmPassword

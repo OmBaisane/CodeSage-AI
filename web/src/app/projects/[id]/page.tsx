@@ -128,6 +128,9 @@ export default function ProjectWorkspacePage() {
     isUpdatingProject,
     isDeletingProject,
     isStartingReview,
+    isUploading,
+    uploadType,
+    uploadStatus,
     error,
     setError,
     message,
@@ -174,6 +177,9 @@ export default function ProjectWorkspacePage() {
           showEditProject={showEditProject}
           showPasteForm={showPasteForm}
           isDeletingProject={isDeletingProject}
+          isUploading={isUploading}
+          uploadType={uploadType}
+          uploadStatus={uploadStatus}
           onToggleEdit={() => {
             setActiveWorkspaceTab("settings");
             handleOpenEditProject();
@@ -349,3 +355,4 @@ export default function ProjectWorkspacePage() {
     </AppShell>
   );
 }
+

@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useReviewPolling } from "@/hooks/use-review-polling";
 import { ApiError } from "@/lib/api";
 import { detectLanguage } from "@/lib/language";
@@ -66,6 +72,11 @@ export function useProjectWorkspace({
   const [isUpdatingProject, setIsUpdatingProject] = useState(false);
   const [isDeletingProject, setIsDeletingProject] = useState(false);
   const [isStartingReview, setIsStartingReview] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadType, setUploadType] = useState<"file" | "zip" | null>(null);
+  const [uploadStatus, setUploadStatus] = useState("");
+  const uploadInProgress = useRef(false);
+  const reviewInProgress = useRef(false);
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -251,6 +262,7 @@ export function useProjectWorkspace({
 
     setError("");
     setMessage("");
+    reviewInProgress.current = true;
     setIsStartingReview(true);
 
     try {
@@ -262,6 +274,7 @@ export function useProjectWorkspace({
         err instanceof ApiError ? err.message : "Unable to start AI review.",
       );
     } finally {
+      reviewInProgress.current = false;
       setIsStartingReview(false);
     }
   }
@@ -455,22 +468,44 @@ export function useProjectWorkspace({
   }
 
   async function handleUpload(file: File, isZip: boolean) {
+    if (uploadInProgress.current) return;
+
+    uploadInProgress.current = true;
+    setIsUploading(true);
+    setUploadType(isZip ? "zip" : "file");
+    setUploadStatus(
+      isZip ? "Uploading and processing ZIP..." : "Uploading file...",
+    );
     setError("");
     setMessage("");
 
     try {
+      let uploadedCount = 1;
+
       if (isZip) {
-        await uploadZip(projectId, file);
+        const result = await uploadZip(projectId, file);
+        uploadedCount = result.fileCount;
       } else {
         await uploadFile(projectId, file);
       }
 
+      setUploadStatus("Refreshing project files...");
       await loadWorkspace();
-      setMessage("Upload completed successfully.");
+
+      setMessage(
+        isZip
+          ? `${uploadedCount} files uploaded successfully.`
+          : "File uploaded successfully.",
+      );
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Unable to upload file.",
       );
+    } finally {
+      uploadInProgress.current = false;
+      setIsUploading(false);
+      setUploadType(null);
+      setUploadStatus("");
     }
   }
 
@@ -587,6 +622,9 @@ export function useProjectWorkspace({
     isUpdatingProject,
     isDeletingProject,
     isStartingReview,
+    isUploading,
+    uploadType,
+    uploadStatus,
     error,
     setError,
     message,
@@ -610,3 +648,4 @@ export function useProjectWorkspace({
     handleDeleteFile,
   };
 }
+

@@ -33,11 +33,12 @@ export class AiProviderService {
   async generateCompletion(
     systemPrompt: string,
     userPrompt: string,
+    maxCompletionTokens?: number,
   ): Promise<string> {
     return this.requestCompletion([
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
-    ]);
+    ], maxCompletionTokens);
   }
 
   async generateConversationCompletion(
@@ -61,6 +62,7 @@ export class AiProviderService {
       role: 'system' | 'user' | 'assistant';
       content: string;
     }>,
+    maxCompletionTokens?: number,
   ): Promise<string> {
     const apiKey = this.configService.getOrThrow<string>('GROQ_API_KEY');
     const model = this.configService.getOrThrow<string>('GROQ_MODEL');
@@ -73,6 +75,7 @@ export class AiProviderService {
       'AI_MAX_OUTPUT_TOKENS',
       8192,
     );
+    const effectiveMaxTokens = maxCompletionTokens ?? maxTokens;
 
     const url = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -88,7 +91,7 @@ export class AiProviderService {
           body: JSON.stringify({
             model,
             messages,
-            max_completion_tokens: maxTokens,
+            max_completion_tokens: effectiveMaxTokens,
             temperature: 0.2,
           }),
         });
@@ -96,17 +99,41 @@ export class AiProviderService {
         const data = (await response.json()) as GroqResponse;
 
         if (!response.ok) {
-          if (response.status === 429 || response.status >= 500) {
+          const providerMessage =
+            typeof data.error?.message === 'string'
+              ? data.error.message.slice(0, 500)
+              : 'No provider error message supplied.';
+
+          this.logger.error(
+            `Groq API request failed. Status: ${response.status}. Message: ${providerMessage}`,
+          );
+
+          if (response.status === 429) {
+            const retryHeader = Number(response.headers.get('retry-after'));
+            const retryMatch = providerMessage.match(/try again in ([\d.]+)s/i);
+            const retrySeconds = Number.isFinite(retryHeader) && retryHeader > 0
+              ? retryHeader
+              : retryMatch
+                ? Number(retryMatch[1])
+                : 10;
+
+            if (attempt < maxRetries) {
+              const waitMs = Math.ceil(retrySeconds * 1000) + 500;
+              this.logger.warn(`Groq rate limit reached. Retrying in ${waitMs}ms.`);
+              await new Promise((resolve) => setTimeout(resolve, waitMs));
+              continue;
+            }
+
             throw new ServiceUnavailableException(
-              response.status === 429
-                ? 'AI provider rate limit reached.'
-                : 'AI provider is temporarily unavailable.',
+              'AI provider rate limit reached. Please try again later.',
             );
           }
 
-          this.logger.error(
-            `Groq API request failed with status ${response.status}.`,
-          );
+          if (response.status >= 500) {
+            throw new ServiceUnavailableException(
+              'AI provider is temporarily unavailable.',
+            );
+          }
 
           throw new InternalServerErrorException(
             'AI provider rejected the review request.',
@@ -143,7 +170,12 @@ export class AiProviderService {
             throw error;
           }
 
-          this.logger.error('Groq API request failed after retries.');
+          this.logger.error(
+            `Groq API request failed after retries: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+            error instanceof Error ? error.stack : undefined,
+          );
 
           throw new ServiceUnavailableException(
             'Unable to reach the AI provider.',
@@ -160,3 +192,4 @@ export class AiProviderService {
     );
   }
 }
+

@@ -9,6 +9,9 @@ interface WorkspaceHeaderProps {
   showEditProject: boolean;
   showPasteForm: boolean;
   isDeletingProject: boolean;
+  isUploading: boolean;
+  uploadType: "file" | "zip" | null;
+  uploadStatus: string;
   onToggleEdit: () => void;
   onDeleteProject: () => void;
   onTogglePaste: () => void;
@@ -20,6 +23,9 @@ export function WorkspaceHeader({
   showEditProject,
   showPasteForm,
   isDeletingProject,
+  isUploading,
+  uploadType,
+  uploadStatus,
   onToggleEdit,
   onDeleteProject,
   onTogglePaste,
@@ -57,9 +63,13 @@ export function WorkspaceHeader({
         </Button>
 
         <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
-          Upload file
+          {uploadType === "file" ? (
+            <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+          ) : null}
+          {uploadType === "file" ? "Uploading..." : "Upload file"}
           <input
             type="file"
+            disabled={isUploading}
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -70,10 +80,14 @@ export function WorkspaceHeader({
         </label>
 
         <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-border px-4 text-sm font-semibold hover:bg-surface-muted">
-          Upload ZIP
+          {uploadType === "zip" ? (
+            <span className="size-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+          ) : null}
+          {uploadType === "zip" ? "Processing..." : "Upload ZIP"}
           <input
             type="file"
             accept=".zip,application/zip"
+            disabled={isUploading}
             className="hidden"
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -82,7 +96,15 @@ export function WorkspaceHeader({
             }}
           />
         </label>
+        {isUploading && (
+          <p role="status" className="basis-full text-xs text-muted">
+            {uploadStatus}
+          </p>
+        )}
       </div>
     </div>
   );
 }
+
+
+

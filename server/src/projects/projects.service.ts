@@ -28,6 +28,7 @@ export class ProjectsService {
 
   private async runQuotaTransaction<T>(
     operation: (transaction: Prisma.TransactionClient) => Promise<T>,
+    timeoutMs = 5000,
   ): Promise<T> {
     const maxAttempts = 3;
 
@@ -35,6 +36,7 @@ export class ProjectsService {
       try {
         return await this.prisma.$transaction(operation, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          timeout: timeoutMs,
         });
       } catch (error) {
         const isSerializationConflict =
@@ -438,6 +440,6 @@ export class ProjectsService {
         fileCount: savedFiles.length,
         files: savedFiles,
       };
-    });
+    }, 15000);
   }
 }

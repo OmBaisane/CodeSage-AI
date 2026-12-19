@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
-import { changePassword, deleteAccount } from "@/lib/auth";
+import { changePassword, deleteAccount, updateName } from "@/lib/auth";
 
 type Preferences = {
   reviewComplete: boolean;
@@ -24,11 +24,15 @@ const buttonClass =
   "rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const router = useRouter();
   const [preferences, setPreferences] =
     useState<Preferences>(defaultPreferences);
 
+  const [name, setName] = useState("");
+  const [nameLoading, setNameLoading] = useState(false);
+  const [nameMessage, setNameMessage] = useState("");
+  const [nameError, setNameError] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -66,6 +70,32 @@ export function SettingsPage() {
     );
   }
 
+  async function handleNameChange(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNameMessage("");
+    setNameError("");
+
+    const trimmedName = name.trim();
+
+    if (!trimmedName || trimmedName.length > 100) {
+      setNameError("Name must contain between 1 and 100 characters.");
+      return;
+    }
+
+    setNameLoading(true);
+
+    try {
+      await updateName(trimmedName);
+      await refreshUser();
+      setNameMessage("Name updated successfully.");
+    } catch (error) {
+      setNameError(
+        error instanceof Error ? error.message : "Unable to update name.",
+      );
+    } finally {
+      setNameLoading(false);
+    }
+  }
   async function handlePasswordChange(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordMessage("");
@@ -133,7 +163,50 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={handleNameChange} className="space-y-4">
+          <div>
+            <label
+              htmlFor="account-name"
+              className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted"
+            >
+              Full name
+            </label>
+            <input
+              id="account-name"
+              type="text"
+              autoComplete="name"
+              maxLength={100}
+              required
+              placeholder="Enter your full name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          {nameError && (
+            <p role="alert" className="text-sm text-red-400">
+              {nameError}
+            </p>
+          )}
+          {nameMessage && (
+            <p role="status" className="text-sm text-emerald-400">
+              {nameMessage}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={
+              nameLoading || !name.trim() || name.trim() === (user?.name ?? "")
+            }
+            className={buttonClass}
+          >
+            {nameLoading ? "Saving..." : "Save Name"}
+          </button>
+        </form>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">
               Email address
@@ -151,9 +224,6 @@ export function SettingsPage() {
             </div>
           </div>
         </div>
-        <p className="mt-4 text-xs text-muted">
-          Account identity is currently read-only.
-        </p>
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-6">

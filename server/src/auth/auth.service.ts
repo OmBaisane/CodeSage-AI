@@ -14,6 +14,7 @@ import type {
   DeleteAccountInput,
   LoginInput,
   RegisterInput,
+  UpdateNameInput,
 } from './auth.schemas.js';
 
 @Injectable()
@@ -131,6 +132,18 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  async updateName(userId: string, input: UpdateNameInput) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { name: input.name },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    return user;
+  }
   async changePassword(userId: string, input: ChangePasswordInput) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

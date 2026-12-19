@@ -12,6 +12,10 @@ export const registerSchema = z.object({
   password: z.string().min(12).max(128),
 });
 
+export const updateNameSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(128),
@@ -27,6 +31,7 @@ export const deleteAccountSchema = z.object({
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
+export type UpdateNameInput = z.infer<typeof updateNameSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

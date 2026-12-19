@@ -6,6 +6,7 @@ import { apiRequest, ApiError } from "@/lib/api";
 interface AdminUser {
   id: string;
   email: string;
+  name: string | null;
   role: "USER" | "ADMIN";
   status: "ACTIVE" | "SUSPENDED";
   createdAt: string;
@@ -283,7 +284,10 @@ export default function AdminUsersPage() {
                 {users.map((user) => (
                   <tr key={user.id} className="transition hover:bg-muted/5">
                     <td className="px-5 py-4">
-                      <p className="font-medium">{user.email}</p>
+                      <p className="font-medium">
+                        {user.name ?? "Unnamed user"}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">{user.email}</p>
                       <p className="mt-1 font-mono text-[10px] text-muted">
                         {user.id}
                       </p>

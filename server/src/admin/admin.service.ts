@@ -38,6 +38,7 @@ export class AdminService {
         select: {
           id: true,
           email: true,
+          name: true,
           status: true,
           role: true,
           createdAt: true,
@@ -99,6 +100,7 @@ export class AdminService {
         where: { id: targetUserId },
         select: {
           id: true,
+          email: true,
           status: true,
           role: true,
         },
@@ -107,6 +109,11 @@ export class AdminService {
       if (!user) {
         throw new NotFoundException('User not found.');
       }
+
+      const actor = await transaction.user.findUniqueOrThrow({
+        where: { id: actorId },
+        select: { email: true },
+      });
 
       if (actorId === targetUserId) {
         throw new BadRequestException(
@@ -160,6 +167,8 @@ export class AdminService {
         data: {
           actorId,
           targetUserId,
+          actorEmail: actor.email,
+          targetUserEmail: user.email,
           action:
             input.status === 'SUSPENDED' ? 'USER_SUSPENDED' : 'USER_ACTIVATED',
           metadata: {
@@ -188,6 +197,7 @@ export class AdminService {
             where: { id: targetUserId },
             select: {
               id: true,
+              email: true,
               role: true,
               status: true,
             },
@@ -196,6 +206,11 @@ export class AdminService {
           if (!user) {
             throw new NotFoundException('User not found.');
           }
+
+          const actor = await transaction.user.findUniqueOrThrow({
+            where: { id: actorId },
+            select: { email: true },
+          });
 
           if (actorId === targetUserId) {
             throw new BadRequestException(
@@ -250,6 +265,8 @@ export class AdminService {
             data: {
               actorId,
               targetUserId,
+              actorEmail: actor.email,
+              targetUserEmail: user.email,
               action: 'USER_ROLE_CHANGED',
               metadata: {
                 previousRole: user.role,
@@ -298,6 +315,8 @@ export class AdminService {
           id: true,
           action: true,
           metadata: true,
+          actorEmail: true,
+          targetUserEmail: true,
           createdAt: true,
           actor: {
             select: {

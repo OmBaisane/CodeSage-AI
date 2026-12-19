@@ -76,6 +76,7 @@ enum AiMessageRole {
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique @db.VarChar(254)
+  name         String?    @db.VarChar(100)
   passwordHash String     @db.VarChar(255)
   status       UserStatus @default(ACTIVE)
   role         UserRole   @default(USER)
@@ -296,7 +297,9 @@ model DailyUsage {
 model AuditLog {
   id           String   @id @default(uuid()) @db.Uuid
   actorId      String?  @db.Uuid
+  actorEmail   String?  @db.VarChar(254)
   targetUserId String?  @db.Uuid
+  targetUserEmail String? @db.VarChar(254)
   action       String   @db.VarChar(100)
   metadata     Json?
   createdAt    DateTime @default(now())

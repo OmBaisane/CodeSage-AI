@@ -671,9 +671,10 @@ export class ReviewsService {
         currentJob !== null && currentJob.attempts <= maxRetries;
 
       this.logger.error(
-        `Review job ${jobId} failed: ${errorName}. ${
-          shouldRetry ? 'Retrying.' : 'No retries remaining.'
-        }`,
+        `Review job ${jobId} failed: ${errorName}: ${
+          error instanceof Error ? error.message : String(error)
+        }. ${shouldRetry ? 'Retrying.' : 'No retries remaining.'}`,
+        error instanceof Error ? error.stack : undefined,
       );
 
       await this.prisma.reviewJob.update({
@@ -698,3 +699,4 @@ export class ReviewsService {
     }
   }
 }
+

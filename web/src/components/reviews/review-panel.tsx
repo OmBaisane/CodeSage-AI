@@ -105,6 +105,23 @@ export function ReviewPanel({
         </p>
       )}
 
+      {isStartingReview && !reviewJob && (
+        <div
+          role="status"
+          className="mt-5 flex items-center gap-3 rounded-lg bg-primary/5 p-4"
+        >
+          <span className="size-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+          <div>
+            <p className="text-sm font-semibold text-primary">
+              Starting AI review...
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Preparing your project for analysis.
+            </p>
+          </div>
+        </div>
+      )}
+
       {reviewJob && (
         <div className="mt-6 min-w-0 border-t border-border pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -152,11 +169,25 @@ export function ReviewPanel({
             </p>
           )}
 
+          {reviewJob.status === "QUEUED" && (
+            <div
+              role="status"
+              className="mt-4 flex items-center gap-3 rounded-lg bg-primary/5 p-4"
+            >
+              <span className="size-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+              <p className="text-sm font-medium text-primary">
+                Review is waiting for a worker...
+              </p>
+            </div>
+          )}
           {reviewJob.status === "PROCESSING" && (
             <div role="status" className="mt-4 rounded-lg bg-primary/5 p-4">
-              <p className="text-sm font-medium text-primary">
-                AI is analyzing your source files...
-              </p>
+              <div className="flex items-center gap-3">
+                <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                <p className="text-sm font-medium text-primary">
+                  AI is analyzing your source files...
+                </p>
+              </div>
               <p className="mt-1 text-xs text-muted">
                 This page automatically refreshes the review status.
               </p>
