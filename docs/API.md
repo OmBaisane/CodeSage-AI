@@ -10,25 +10,27 @@
 
 ## Authentication
 
-| Method | Endpoint         | Description                | Access        |
-| ------ | ---------------- | -------------------------- | ------------- |
-| POST   | `/auth/register` | Register a user            | Public        |
-| POST   | `/auth/login`    | Create a session           | Public        |
-| GET    | `/auth/me`       | Get the current user       | Authenticated |
-| PATCH  | `/auth/password` | Change password            | Authenticated |
-| DELETE | `/auth/account`  | Delete the current account | Authenticated |
-| POST   | `/auth/logout`   | Revoke the current session | Authenticated |
+| Method | Endpoint         | Description                    | Access        |
+| ------ | ---------------- | ------------------------------ | ------------- |
+| POST   | `/auth/register` | Register a user                | Public        |
+| POST   | `/auth/login`    | Create a session               | Public        |
+| GET    | `/auth/me`       | Get the current user           | Authenticated |
+| PATCH  | `/auth/name`     | Update the current user's name | Authenticated |
+| PATCH  | `/auth/password` | Change password                | Authenticated |
+| DELETE | `/auth/account`  | Delete the current account     | Authenticated |
+| POST   | `/auth/logout`   | Revoke the current session     | Authenticated |
 
 Registration example:
 
 ```json
 {
+  "name": "Example Developer",
   "email": "user@example.com",
   "password": "StrongPassword123"
 }
 ```
 
-Passwords must contain 12–128 characters. New accounts receive the `USER` role. The session token is issued through the HTTP-only `codesage_session` cookie; clients should send requests with credentials enabled.
+The name must contain 1–100 non-whitespace characters. Passwords must contain 12–128 characters. New accounts receive the `USER` role. The session token is issued through the HTTP-only `codesage_session` cookie; clients should send requests with credentials enabled.
 
 ## Projects and files
 
@@ -65,20 +67,39 @@ File constraints:
 - Binary files and unsupported extensions are rejected.
 - The upload field name is `file`. JSON request bodies are accepted up to 2 MB to accommodate the documented source-file limit and request overhead.
 
+## Dashboard
+
+| Method | Endpoint              | Description                                | Access        |
+| ------ | --------------------- | ------------------------------------------ | ------------- |
+| GET    | `/dashboard/overview` | Get dashboard summary for the current user | Authenticated |
+
 ## AI code reviews
 
-| Method | Endpoint                                   | Description               |
-| ------ | ------------------------------------------ | ------------------------- |
-| GET    | `/projects/:projectId/reviews`             | List review history       |
-| POST   | `/projects/:projectId/reviews`             | Queue a new review        |
-| GET    | `/projects/:projectId/reviews/jobs/:jobId` | Get job status and result |
-| GET    | `/projects/:projectId/reviews/:reviewId`   | Get a review detail       |
+| Method | Endpoint                                             | Description               |
+| ------ | ---------------------------------------------------- | ------------------------- |
+| GET    | `/projects/:projectId/reviews/insights`              | Get review insights       |
+| GET    | `/projects/:projectId/reviews/compare?ids=:id1,:id2` | Compare selected reviews  |
+| GET    | `/projects/:projectId/reviews`                       | List review history       |
+| POST   | `/projects/:projectId/reviews`                       | Queue a new review        |
+| GET    | `/projects/:projectId/reviews/jobs/:jobId`           | Get job status and result |
+| GET    | `/projects/:projectId/reviews/:reviewId`             | Get a review detail       |
 
 Starting a review is limited to five requests per minute. Review history supports `page` and `limit` query parameters. Page defaults to 1 and limit defaults to 10 (maximum 50).
 
-Review jobs can have these statuses: `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`, and `CANCELLED`.
+Review jobs can have these statuses: `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`, and `CANCELLED`. Jobs left in `PROCESSING` for more than 30 minutes are returned to the queue after an interrupted worker process and use the configured retry limit.
 
 Reviews run against immutable project snapshots. Findings include category, severity, file path, line references, evidence, and suggested improvements.
+
+## AI Project Assistant
+
+| Method | Endpoint                                                                   | Description                |
+| ------ | -------------------------------------------------------------------------- | -------------------------- |
+| POST   | `/projects/:projectId/ai-assistant/conversations`                          | Create a conversation      |
+| GET    | `/projects/:projectId/ai-assistant/conversations`                          | List project conversations |
+| GET    | `/projects/:projectId/ai-assistant/conversations/:conversationId/messages` | Get conversation messages  |
+| POST   | `/projects/:projectId/ai-assistant/conversations/:conversationId/messages` | Send a message             |
+
+All assistant routes require authentication and project ownership. Message generation is limited to ten requests per minute.
 
 ## AI Fix Assistant
 

@@ -1,58 +1,58 @@
-# CodeSage AI — Architecture and SEO Audit
+# CodeSage AI — Architecture and Quality Notes
 
-Audit baseline: the uploaded `main` source snapshot at commit `eaaed67968e8c31ff4620aaaf57ea3064a5fdccd`.
+Source baseline: the project snapshot at commit `84683ff0326ae551e25da782944e99694dc226fe` (December 2026), with the final quality-pass changes documented in this milestone.
 
 ## Architecture
 
 ### Frontend
 
 - Next.js App Router routes live under `web/src/app/`.
-- Shared UI lives under `web/src/components/`; project workspace UI is split into focused components.
-- API access and domain types are centralized in `web/src/lib/`.
-- Review polling is isolated in a hook; review score/category calculations are isolated in review result utilities.
-- The AI Fix Assistant is embedded at finding level in the existing project workspace rather than introducing a second workspace route.
+- Shared UI and feature components live under `web/src/components/`.
+- API access, authentication helpers, and domain types are centralized in `web/src/lib/`.
+- Workspace and review behavior is separated into focused hooks and components.
 
 ### Backend
 
-- NestJS modules are organized by domain: authentication, projects, AI, reviews, dashboard, admin, and fixes.
+- NestJS modules are organized by domain: authentication, projects, AI, AI Assistant, reviews, dashboard, admin, and fixes.
 - Prisma schema and ordered PostgreSQL migrations live under `server/prisma/`.
-- AI provider access is centralized in `AiProviderService`; review and fix generation are separate domain services.
-- The Fixes module depends on the shared AI and Projects modules and uses the globally registered Prisma service.
+- AI provider access is centralized in `AiProviderService`; review and fix generation are separate services.
+- The review worker processes queued jobs and requeues jobs left in `PROCESSING` for more than 30 minutes after an interrupted server process. Existing atomic job claiming prevents two workers from claiming the same queued job.
 
 ## AI Fix Assistant safety model
 
-1. A finding and its source are resolved through the authenticated user's project and the immutable review snapshot.
+1. Findings and source files are resolved through the authenticated user's project and immutable review snapshot.
 2. Snapshot content is SHA-256 verified before it is sent to the AI provider.
-3. Proposal generation checks that the live project file still matches the review snapshot, and checks again after AI generation.
+3. Proposal generation checks that the live project file still matches the review snapshot, including after AI generation.
 4. Generation persists a `PENDING` proposal only; it does not modify the project file.
-5. The UI shows explanation, impact, instructions, change summary, and complete before/after file content.
-6. Applying requires a separate confirmation action and is blocked while the matching editor file has unsaved local changes.
-7. The backend checks the immutable snapshot and uses a SHA-256 compare-and-swap update in a serializable transaction. Project file-count and size constraints remain enforced.
+5. The UI shows the explanation, impact, instructions, change summary, and before/after file content.
+6. Applying requires explicit confirmation and is blocked while the matching editor file has unsaved local changes.
+7. The backend checks snapshot integrity and uses a SHA-256 compare-and-swap update in a serializable transaction.
 8. Applied, rejected, and stale proposal states are persisted. A changed file is never silently overwritten.
 
-Complete-file proposals are limited to 24,000 source characters to reduce the risk of truncated AI output. Proposal generation is rate-limited to five requests per minute.
+## SEO and route handling
 
-## SEO and public/private route handling
-
-- The root layout defines the site title template, description, canonical origin, Open Graph metadata, Twitter card metadata, keywords, and the 1200×630 Open Graph image.
+- The root layout defines the site title template, description, canonical origin, Open Graph metadata, Twitter metadata, and keywords.
 - The landing page provides SoftwareApplication JSON-LD structured data.
-- `robots.ts` uses `NEXT_PUBLIC_SITE_URL`, publishes the sitemap location, and disallows private dashboard, project, admin, login, and registration paths.
+- `robots.ts` publishes the sitemap and disallows private dashboard, project, admin, settings, login, and registration paths.
 - `sitemap.ts` includes the public landing page only.
-- Dashboard, project, admin, and authentication route layouts set `noindex` and `nofollow` metadata.
-- `NEXT_PUBLIC_SITE_URL` is documented in `web/.env.example`.
+- Dashboard, project, admin, settings, and authentication routes use `noindex` and `nofollow` metadata.
 
-## Security and reliability review
+## Security and reliability
 
-- Authentication is cookie-based with HTTP-only sessions and hashed session tokens.
-- Global authentication/role guards, CORS restrictions, Helmet, trusted-origin middleware, and request throttling are present.
-- Project operations check user ownership; fix proposal routes repeat project ownership checks and scope finding/proposal queries through the project's review snapshot.
-- Source file paths, content, upload sizes, ZIP extraction, and project quotas have dedicated validation utilities.
-- JSON request body limits are set to 2 MB so the documented 1 MB pasted-file limit can be reached with JSON overhead.
-- AI proposal generation and review creation have tighter route-level rate limits than the global default.
+- Authentication uses HTTP-only cookies and hashed session tokens.
+- Passwords are hashed with Argon2id.
+- Global authentication/role guards, CORS restrictions, Helmet, trusted-origin middleware, and request throttling are configured.
+- Project operations validate ownership; fix proposal routes scope queries through the user's project and review snapshot.
+- Source file paths, content, upload sizes, ZIP extraction, and project quotas have dedicated validation.
+- AI fix proposals require explicit approval and verify source hashes before applying changes.
+- Review jobs left processing for more than 30 minutes are returned to the queue and use the existing retry limit.
 
-## Follow-up items identified
+## Practical maintenance notes
 
-- `DailyUsage` exists in the Prisma schema but is not currently referenced by application services; enforce or remove it when product-level daily AI quotas are introduced.
-- No GitHub Actions workflow was present in the uploaded snapshot. Add CI for Prisma generation, backend/frontend tests, lint, and production builds before relying on automated release gates.
-- Apply the new migration to the development database, regenerate Prisma Client, and run the complete backend/frontend verification suites before deployment.
-- Consider adding a dedicated diff renderer and automated validation of proposed code in a sandbox in a later iteration. Human approval and hash checks remain mandatory in the current flow.
+- `DailyUsage` is currently a schema model without an active quota workflow. Keep it only if the planned daily usage feature is still intended; it is not required by the current user-facing features.
+- A GitHub Actions workflow is configured to run backend and frontend quality checks on pushes and pull requests.
+- Node.js `22.22.3` is pinned in `.nvmrc` and the CI workflow for consistent local and CI environments.
+
+## Verification boundary
+
+Automated checks can validate types, builds, lint rules, and unit tests. Production database connectivity, external Groq availability, browser cookie behavior, and live deployment health must still be verified against the configured services and real deployment environment.

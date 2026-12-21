@@ -37,6 +37,9 @@ describe('AdminService', () => {
   const transaction = {
     user: {
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({
+        email: 'admin@example.com',
+      }),
       updateMany: vi.fn(),
       count: vi.fn(),
     },
@@ -104,8 +107,9 @@ describe('AdminService', () => {
   it('suspends a user, revokes active sessions and creates an audit log', async () => {
     transaction.user.findUnique.mockResolvedValue({
       id: 'user-2',
-      status: 'ACTIVE',
+      email: 'user2@example.com',
       role: 'USER',
+      status: 'ACTIVE',
     });
 
     transaction.user.updateMany.mockResolvedValue({ count: 1 });
@@ -284,6 +288,7 @@ describe('AdminService', () => {
   it('promotes a USER to ADMIN and creates an audit log', async () => {
     transaction.user.findUnique.mockResolvedValue({
       id: 'user-2',
+      email: 'user2@example.com',
       role: 'USER',
       status: 'ACTIVE',
     });
@@ -311,7 +316,9 @@ describe('AdminService', () => {
     expect(transaction.auditLog.create).toHaveBeenCalledWith({
       data: {
         actorId: 'admin-1',
+        actorEmail: 'admin@example.com',
         targetUserId: 'user-2',
+        targetUserEmail: 'user2@example.com',
         action: 'USER_ROLE_CHANGED',
         metadata: {
           previousRole: 'USER',
@@ -399,6 +406,7 @@ describe('AdminService', () => {
   it('does not update or audit when the user already has the requested role', async () => {
     transaction.user.findUnique.mockResolvedValue({
       id: 'user-2',
+      email: 'user2@example.com',
       role: 'USER',
       status: 'ACTIVE',
     });
@@ -415,6 +423,7 @@ describe('AdminService', () => {
   it('rejects a concurrent role update', async () => {
     transaction.user.findUnique.mockResolvedValue({
       id: 'user-2',
+      email: 'user2@example.com',
       role: 'USER',
       status: 'ACTIVE',
     });

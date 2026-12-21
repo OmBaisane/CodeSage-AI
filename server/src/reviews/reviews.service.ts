@@ -13,6 +13,7 @@ import { AiReviewService } from '../ai/ai-review.service.js';
 @Injectable()
 export class ReviewsService {
   private readonly logger = new Logger(ReviewsService.name);
+  private lastStaleRecoveryAt = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -69,7 +70,9 @@ export class ReviewsService {
     }
 
     if (filters.search !== undefined && filters.search.length > 200) {
-      throw new BadRequestException('Search query must not exceed 200 characters.');
+      throw new BadRequestException(
+        'Search query must not exceed 200 characters.',
+      );
     }
 
     const pageSize = Math.min(limit, 50);
@@ -478,7 +481,43 @@ export class ReviewsService {
     };
   }
 
+  async recoverStaleReviewJobs() {
+    const now = Date.now();
+
+    // The worker polls every few seconds; run this maintenance query at most
+    // once per minute rather than adding a database query to every poll.
+    if (now - this.lastStaleRecoveryAt < 60_000) {
+      return 0;
+    }
+
+    // Reviews normally finish well within this window. If the server process
+    // stops mid-review, make the job eligible for the existing retry flow.
+    const staleBefore = new Date(now - 30 * 60 * 1000);
+    const result = await this.prisma.reviewJob.updateMany({
+      where: {
+        status: 'PROCESSING',
+        updatedAt: { lt: staleBefore },
+      },
+      data: {
+        status: 'QUEUED',
+        startedAt: null,
+        finishedAt: null,
+        errorCode: 'WORKER_RECOVERED',
+      },
+    });
+
+    this.lastStaleRecoveryAt = now;
+
+    if (result.count > 0) {
+      this.logger.warn(`Recovered ${result.count} stale review job(s).`);
+    }
+
+    return result.count;
+  }
+
   async processNextQueuedReview() {
+    await this.recoverStaleReviewJobs();
+
     const job = await this.prisma.reviewJob.findFirst({
       where: { status: 'QUEUED' },
       orderBy: { createdAt: 'asc' },
@@ -699,4 +738,3 @@ export class ReviewsService {
     }
   }
 }
-

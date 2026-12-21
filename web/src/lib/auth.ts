@@ -65,7 +65,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function updateName(name: string): Promise<AuthUser> {
-  const response = await apiRequest<{
+  await apiRequest<{
     user: { id: string; name: string | null };
   }>("/auth/name", {
     method: "PATCH",

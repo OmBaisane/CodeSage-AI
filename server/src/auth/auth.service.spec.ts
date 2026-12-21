@@ -4,7 +4,7 @@ import * as argon2 from 'argon2';
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { LoginInput } from './auth.schemas.js';
+import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
 
 vi.mock('argon2', () => ({
@@ -18,6 +18,7 @@ describe('AuthService', () => {
 
   const transaction = {
     user: {
+      create: vi.fn(),
       update: vi.fn(),
     },
     session: {
@@ -58,6 +59,12 @@ describe('AuthService', () => {
     prisma.session.create.mockResolvedValue({});
     prisma.session.updateMany.mockResolvedValue({ count: 1 });
 
+    transaction.user.create.mockResolvedValue({
+      id: 'user-1',
+      name: 'Test User',
+      email: 'test@example.com',
+      createdAt: new Date(),
+    });
     transaction.user.update.mockResolvedValue({});
     transaction.session.create.mockResolvedValue({});
     transaction.session.updateMany.mockResolvedValue({ count: 1 });
@@ -70,6 +77,32 @@ describe('AuthService', () => {
     );
 
     await authService.onModuleInit();
+  });
+
+  it('persists the full name when registering a user', async () => {
+    const input: RegisterInput = {
+      name: 'Test User',
+      email: 'test@example.com',
+      password: 'a-secure-password',
+    };
+
+    const result = await authService.register(input);
+
+    expect(transaction.user.create).toHaveBeenCalledWith({
+      data: {
+        name: input.name,
+        email: input.email,
+        passwordHash: 'dummy-password-hash',
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        createdAt: true,
+      },
+    });
+    expect(result.user.name).toBe(input.name);
+    expect(transaction.session.create).toHaveBeenCalledOnce();
   });
 
   it('verifies a dummy hash when the account does not exist', async () => {

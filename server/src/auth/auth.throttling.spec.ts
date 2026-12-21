@@ -102,6 +102,7 @@ describe('Auth rate limiting (integration)', () => {
       await server
         .post('/auth/register')
         .send({
+          name: 'Test User',
           email: 'test@example.com',
           password: 'test-password',
         })

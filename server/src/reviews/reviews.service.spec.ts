@@ -115,6 +115,7 @@ describe('ReviewsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
+    prisma.reviewJob.updateMany.mockResolvedValue({ count: 0 });
     projectsService.findOne.mockResolvedValue({ id: projectId });
 
     prisma.$transaction.mockImplementation(async (input: unknown) => {
@@ -156,6 +157,28 @@ describe('ReviewsService', () => {
 
     expect(prisma.reviewSnapshot.create).toHaveBeenCalledOnce();
     expect(prisma.reviewJob.create).toHaveBeenCalledOnce();
+  });
+
+  it('requeues review jobs that have been stuck in PROCESSING', async () => {
+    prisma.reviewJob.updateMany.mockResolvedValue({ count: 2 });
+    prisma.reviewJob.findFirst.mockResolvedValue(null);
+
+    await expect(service.processNextQueuedReview()).resolves.toEqual({
+      status: 'IDLE',
+    });
+
+    expect(prisma.reviewJob.updateMany).toHaveBeenCalledWith({
+      where: {
+        status: 'PROCESSING',
+        updatedAt: { lt: expect.any(Date) },
+      },
+      data: {
+        status: 'QUEUED',
+        startedAt: null,
+        finishedAt: null,
+        errorCode: 'WORKER_RECOVERED',
+      },
+    });
   });
 
   it('returns IDLE when no queued jobs exist', async () => {

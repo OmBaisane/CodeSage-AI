@@ -42,7 +42,7 @@ CodeSage AI helps developers manage projects, review source code, understand AI 
 
 ## Local Setup
 
-Requirements: Node.js, npm, PostgreSQL, and a Groq API key.
+Requirements: Node.js `22.22.3` (see `.nvmrc`), npm, PostgreSQL, and a Groq API key. Use `nvm use` when using nvm.
 
 ### Backend
 
@@ -103,7 +103,7 @@ Never commit environment files, API keys, or database credentials.
 ## Documentation
 
 - [API Reference](docs/API.md)
-- [Project Audit](docs/PROJECT_AUDIT.md)
+- [Architecture and Quality Notes](docs/PROJECT_AUDIT.md)
 - [Changelog](CHANGELOG.md)
 
 ## Release

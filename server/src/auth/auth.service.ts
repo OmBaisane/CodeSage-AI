@@ -61,11 +61,13 @@ export class AuthService implements OnModuleInit {
       const user = await this.prisma.$transaction(async (tx) => {
         const createdUser = await tx.user.create({
           data: {
+            name: input.name,
             email: input.email,
             passwordHash,
           },
           select: {
             id: true,
+            name: true,
             email: true,
             createdAt: true,
           },

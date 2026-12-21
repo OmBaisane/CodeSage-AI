@@ -8,6 +8,7 @@ export const emailSchema = z
   .transform((email) => email.toLowerCase());
 
 export const registerSchema = z.object({
+  name: z.string().trim().min(1).max(100),
   email: emailSchema,
   password: z.string().min(12).max(128),
 });
