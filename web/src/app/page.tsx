@@ -50,11 +50,12 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
+
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5 lg:px-10">
         <Link
           href="/"
           aria-label="CodeSage AI home"
-          className="flex shrink-0 items-center gap-2.5"
+          className="flex min-w-0 shrink items-center gap-2"
         >
           <Image
             src="/brand/logo-mark-light.svg"
@@ -62,7 +63,7 @@ export default function Home() {
             width={120}
             height={120}
             priority
-            className="h-10 w-10 dark:hidden"
+            className="h-9 w-9 shrink-0 dark:hidden sm:h-10 sm:w-10"
           />
           <Image
             src="/brand/logo-mark-dark.svg"
@@ -70,13 +71,13 @@ export default function Home() {
             width={120}
             height={120}
             priority
-            className="hidden h-10 w-10 dark:block"
+            className="hidden h-9 w-9 shrink-0 dark:block sm:h-10 sm:w-10"
           />
-          <span className="flex flex-col">
-            <span className="font-heading text-xl font-bold leading-tight tracking-tight">
+          <span className="flex min-w-0 flex-col">
+            <span className="whitespace-nowrap font-heading text-base font-bold leading-tight tracking-tight sm:text-xl">
               CodeSage <span className="text-primary">AI</span>
             </span>
-            <span className="mt-1 text-xs font-medium tracking-wide text-muted">
+            <span className="mt-1 hidden whitespace-nowrap text-[10px] font-medium tracking-wide text-muted sm:block sm:text-xs">
               Understand. Review. Improve.
             </span>
           </span>
@@ -84,18 +85,18 @@ export default function Home() {
 
         <nav
           aria-label="Main navigation"
-          className="flex items-center gap-2 sm:gap-5"
+          className="flex shrink-0 items-center gap-2 sm:gap-5"
         >
           <ThemeToggle />
           <Link
             href="/login"
-            className="hidden text-sm font-medium text-muted transition-colors hover:text-foreground sm:inline"
+            className="whitespace-nowrap px-1 py-2 text-xs font-semibold text-muted transition-colors hover:text-foreground sm:px-0 sm:text-sm"
           >
             Log in
           </Link>
           <Link
             href="/register"
-            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            className="whitespace-nowrap rounded-lg bg-primary px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:px-5 sm:text-sm"
           >
             Get started
           </Link>
