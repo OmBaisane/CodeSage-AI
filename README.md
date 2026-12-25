@@ -1,15 +1,18 @@
 # CodeSage AI
 
-AI-powered code review and project intelligence platform.
+**AI-Powered Code Review & Project Intelligence Platform**
 
 CodeSage AI helps developers manage projects, review source code, understand AI findings, and safely apply proposed fixes.
 
-## Live Application
+## 🌐 Live Application
 
-- Frontend: https://code-sage-ai-psi.vercel.app
-- Backend: https://codesage-ai-api.onrender.com
+- **Frontend:** https://code-sage-ai-psi.vercel.app/
+- **Backend:** https://codesage-ai-api.onrender.com
+- **GitHub:** https://github.com/OmBaisane/CodeSage-AI
 
-## Features
+---
+
+## ✨ Features
 
 - Project and source-file management
 - ZIP archive uploads
@@ -20,74 +23,123 @@ CodeSage AI helps developers manage projects, review source code, understand AI 
 - SHA-256 integrity verification
 - Account settings and administration
 
-## Technology Stack
+---
 
-| Layer      | Technology                               |
-| ---------- | ---------------------------------------- |
-| Frontend   | Next.js, React, TypeScript, Tailwind CSS |
-| Backend    | NestJS, TypeScript                       |
-| Database   | PostgreSQL                               |
-| ORM        | Prisma                                   |
-| AI         | Groq API                                 |
-| Deployment | Vercel, Render, Neon                     |
+## 🛠️ Technology Stack
 
-## Project Structure
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | NestJS, TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| AI Integration | Groq API |
+| Deployment | Vercel, Render, Neon |
 
-    CodeSage-AI/
-    ├── docs/
-    ├── server/
-    ├── web/
-    ├── CHANGELOG.md
-    └── README.md
+---
 
-## Local Setup
+## 📁 Project Structure
 
-Requirements: Node.js `22.22.3` (see `.nvmrc`), npm, PostgreSQL, and a Groq API key. Use `nvm use` when using nvm.
+```text
+CodeSage-AI/
+├── docs/
+├── server/
+├── web/
+├── CHANGELOG.md
+└── README.md
+```
 
-### Backend
+---
 
-    cd server
-    npm install
+## 🚀 Local Setup
 
-Configure server/.env using server/.env.example.
+### Requirements
 
-    npx prisma generate
-    npx prisma migrate dev
-    npm run start:dev
+- Node.js `22.22.3` (see `.nvmrc`)
+- npm
+- PostgreSQL
+- Groq API key
+
+Use `nvm use` when working with nvm.
+
+### 1. Backend Setup
+
+Open a terminal in the repository root:
+
+```bash
+cd server
+npm install
+```
+
+Configure `server/.env` using `server/.env.example`.
+
+Generate Prisma Client and apply database migrations:
+
+```bash
+npx prisma generate
+npx prisma migrate dev
+```
+
+Start the backend development server:
+
+```bash
+npm run start:dev
+```
 
 Backend: http://localhost:4000
 
-### Frontend
+### 2. Frontend Setup
 
-Open another terminal.
+Open another terminal from the repository root:
 
-    cd web
-    npm install
+```bash
+cd web
+npm install
+```
 
-Configure web/.env using web/.env.example.
+Configure `web/.env` using `web/.env.example`.
 
-Set NEXT_PUBLIC_API_URL=http://localhost:4000 and NEXT_PUBLIC_SITE_URL=http://localhost:3000.
+Set the required local environment variables:
 
-    npm run dev
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+```
+
+Start the frontend development server:
+
+```bash
+npm run dev
+```
 
 Frontend: http://localhost:3000
 
-## Useful Commands
+---
 
-Backend:
+## 🧪 Useful Commands
 
-    npm run build
-    npm run lint
-    npm run test
-    npm run test:e2e
+Run commands from their respective project directories.
 
-Frontend:
+### Backend
 
-    npm run build
-    npm run lint
-    npx tsc --noEmit
+```bash
+npm run build
+npm run lint
+npm run test
+npm run test:e2e
+```
 
-## Security
+### Frontend
+
+```bash
+npm run build
+npm run lint
+npx tsc --noEmit
+```
+
+---
+
+## 🔐 Security
 
 - HTTP-only authentication cookies
 - Hashed session tokens
@@ -100,16 +152,22 @@ Frontend:
 
 Never commit environment files, API keys, or database credentials.
 
-## Documentation
+---
+
+## 📚 Documentation
 
 - [API Reference](docs/API.md)
 - [Architecture and Quality Notes](docs/PROJECT_AUDIT.md)
 - [Changelog](CHANGELOG.md)
 
-## Release
+---
 
-Current release: v1.0.0
+## 📦 Release
 
-## License
+**Current Release:** `v1.0.0`
 
-UNLICENSED. All rights reserved.
+---
+
+## 📜 License
+
+**UNLICENSED — All rights reserved.**
